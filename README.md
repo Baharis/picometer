@@ -69,10 +69,10 @@ created during installation following instructions therein.
 Running the program with no arguments produces the help string.
 
 ```shell
-python -m picometer
+picometer
 ```
 ```text
-usage: picometer [-h] filename
+usage: picometer [-h] [--version] filename
 
 Precisely define and measure across multiple crystal structures
 
@@ -81,6 +81,7 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
+  --version   show program's version number and exit
 
 Author: Daniel Tchoń, baharis @ GitHub
 ```
@@ -134,7 +135,7 @@ The following instructions are currently supported by picometer:
 Interested in contributing? Check out the
 [contributing guidelines](CONTRIBUTING.md).
 Please note that this project is released with
-a [Code of Conduct](CODE_OF_CONDUCT).
+a [Code of Conduct](CODE_OF_CONDUCT.md).
 By contributing to this project, you agree to abide by its terms.
 
 

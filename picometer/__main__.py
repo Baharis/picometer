@@ -1,4 +1,5 @@
 from argparse import ArgumentParser, Namespace
+from picometer import __version__
 from picometer.instructions import Routine
 from picometer.logging_ import add_file_handler
 from picometer.process import process
@@ -10,6 +11,8 @@ def parse_args() -> Namespace:
     desc = 'Precisely define and measure across multiple crystal structures'
     author = 'Author: Daniel Tchoń, baharis @ GitHub'
     ap = ArgumentParser(prog='picometer', description=desc, epilog=author)
+    ap.add_argument('--version', action='version',
+                    version=f'%(prog)s {__version__}')
     ap.add_argument('filename', help='Path to yaml file with routine '
                                      'settings and instructions')
     if len(sys.argv) == 1:

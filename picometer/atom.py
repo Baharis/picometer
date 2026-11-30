@@ -3,6 +3,7 @@ from typing import Annotated, Dict, Literal, NamedTuple, Sequence
 import logging
 
 from hikari.dataframes import BaseFrame, CifFrame
+from hikari.symmetry import Operation
 from numpy.linalg import norm
 import numpy as np
 import numpy.typing as npt
@@ -12,12 +13,6 @@ import uncertainties.unumpy as unp
 from picometer.loader import StructuralDataLoader
 from picometer.shapes import degrees_between, Line, Plane, Shape, Vector3
 from picometer.utility import norm, uatan2
-
-
-try:
-    from hikari.symmetry import Operation
-except ImportError:  # hikari version < 0.3.0
-    from hikari.symmetry import SymmOp as Operation
 
 
 UFloatArray = npt.NDArray[np.object_]
