@@ -50,11 +50,12 @@ def versorize(v: Vector3) -> Versor3:
 
 
 def degrees_between(v: Vector3, w: Vector3, normalize: bool = False) -> float:
-    """Calculate angle between two vectors in degrees"""
+    """Calculate angle between two vectors in degrees.
+    Uses atan2(|v x w|, v.w) instead of arccos(v.w / |v||w|): the latter
+    may receive arguments marginally outside [-1, 1] due to rounding
+    (yielding NaN) and loses precision close to 0 and 180 degrees."""
     assert v.shape == w.shape
-    from uncertainties import unumpy as unp
-    rad = unp.arccos(
-        sum(v * w) / (unp.sqrt(sum(v * v)) * unp.sqrt(sum(w * w))))
+    rad = uatan2(norm(np.cross(v, w)), sum(v * w))
     deg = rad * (180 / np.pi)
     return 180. - deg if deg > 90. and normalize else deg
 

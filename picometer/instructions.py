@@ -225,7 +225,7 @@ class LoadInstructionHandler(BaseInstructionHandler):
             if 'U11' in atoms.table.columns:
                 if 'Uiso' not in atoms.table.columns:
                     atoms.table['Uiso'] = pd.NA
-                u_equiv = (atoms.table['U11'] + atoms.table['U22'] + atoms.table['U33']) / 3
+                u_equiv = pd.Series(atoms.u_equivalent, index=atoms.table.index)
                 mask = atoms.table['Uiso'].isna()
                 atoms.table.loc[mask, 'Uiso'] = u_equiv[mask]
 

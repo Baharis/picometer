@@ -310,9 +310,12 @@ class TestMeasuringInstructions(unittest.TestCase):
         r = 'settings:  \n  complete_uiso_from_umatrix: True\n' + self.routine_text
         r += '  - select: C(11)\n  - displacement\n'
         p = process(Routine.from_string(r))
-        results = p.evaluation_table['C(11)_Uiso'].to_numpy()
-        self.assertEqual(results[0].n, 0.02)
-        self.assertEqual(results[1].n, 0.02)
+        results = unp.nominal_values(p.evaluation_table['C(11)_Uiso'].to_numpy())
+        self.assertEqual(results[0], 0.02)
+        # ferrocene2 is monoclinic with U13 != 0, so Ueq = 1/3 trace(U_cart)
+        # = 1/3 [U22 + (U11 + U33 + 2 U13 cos(beta)) / sin^2(beta)] differs
+        # from the former, incorrect mean(U11, U22, U33) = 0.02
+        self.assertAlmostEqual(results[1], 0.0200139, places=7)
         np.testing.assert_equal(results[2], np.nan)
         np.testing.assert_equal(results[3], np.nan)
         np.testing.assert_equal(results[4], np.nan)

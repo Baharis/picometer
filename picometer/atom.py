@@ -168,16 +168,31 @@ class AtomSet(Shape):
         return self.copy(table=transformed)
 
     @property
+    def u_cartesian(self) -> UFloatArrayNx3x3:
+        """Nx3x3 stack of displacement tensors in the Cartesian frame.
+        Atoms without full anisotropic Uij yield NaN-filled tensors."""
+        u_fract = self.fract_uij  # Nx3x3 stack of abc-normalized U_cif tensors
+        a_mat = self.base.A_d.T  # fractional to orthogonal cartesian metric
+        n_mat = np.diag([self.base.a_r, self.base.b_r, self.base.c_r])
+        u_star = (n_mat @ u_fract) @ n_mat  # eq. 4b @ S0021889802008580
+        return (a_mat @ u_star) @ a_mat.T  # eq. 3a @ S0021889802008580
+
+    @property
+    def u_equivalent(self) -> UFloatArray:
+        """Ueq = 1/3 trace(U_cart) for every atom (NaN if Uij are missing).
+        Note that mean(U11, U22, U33) of the CIF-convention tensor is equal
+        to Ueq only for orthogonal unit cells, so the trace must be taken
+        from the Cartesian tensor (Fischer & Tillmanns, 1988, eq. 1)."""
+        u_cart = self.u_cartesian
+        return (u_cart[:, 0, 0] + u_cart[:, 1, 1] + u_cart[:, 2, 2]) / 3
+
+    @property
     def u_cartesian_eigenvalues(self):
         u_columns = ['U11', 'U12', 'U13', 'U22', 'U23', 'U33']
         eigenvalues = np.full((len(self), 3), np.nan)
         if not set(u_columns).issubset(self.table.keys()):
             return eigenvalues
-        u_fract = self.fract_uij  # Nx3n3 stack of abc-normalized U_cif tensors
-        a_mat = self.base.A_d.T  # fractional to orthogonal cartesian metric
-        n_mat = np.diag([self.base.a_r, self.base.b_r, self.base.c_r])
-        u_star = (n_mat @ u_fract) @ n_mat  # eq. 4b @ S0021889802008580
-        u_cart = (a_mat @ u_star) @ a_mat.T  # eq. 3a @ S0021889802008580
+        u_cart = self.u_cartesian
         mask = ~self.table[u_columns].isna().any(axis=1)
         eigenvalues[mask, :] = np.linalg.eigh(unp.nominal_values(u_cart[mask, :, :]))[0]
         return eigenvalues
