@@ -147,3 +147,7 @@ jobs:
       if: steps.release.outputs.released == 'true'
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: GitHub release and Zenodo archival success message
+      if: steps.release.outputs.released == 'true'
+      run: echo "GitHub Release published. Zenodo will archive it through its repository webhook."
