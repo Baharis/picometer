@@ -5,6 +5,7 @@ description = "Precisely define and calculate measurements across multiple cryst
 authors = ["Daniel Tchoń"]
 license = "MIT"
 readme = "README.md"
+exclude = ["tests"]
 
 [tool.poetry.dependencies]
 python = ">=3.10"
