@@ -7,7 +7,7 @@ from typing import Annotated, Literal, Protocol, Union, Sequence
 import numpy as np
 import numpy.typing as npt
 
-from picometer.utility import norm
+from picometer.utility import norm, uatan2
 
 logger = logging.getLogger(__name__)
 
@@ -140,6 +140,7 @@ class Line(ExplicitShape):
             return np.linalg.norm(delta - (np.dot(d, delta) * d))
         else:
             shortest_direction = np.cross(self.direction, other.direction)
+            shortest_direction = shortest_direction / norm(shortest_direction)
             return abs(np.dot(delta, shortest_direction))
 
 

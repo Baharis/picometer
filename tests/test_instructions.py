@@ -392,8 +392,8 @@ class TestMeasuringInstructions(unittest.TestCase):
         self.routine_text += '  - distance: cp_A_ferrocene_axis_offset'
         p = process(Routine.from_string(self.routine_text))
         results = p.evaluation_table['cp_A_ferrocene_axis_offset'].to_numpy()
-        correct = np.array([1.39227974, 1.40885241, 1.23443585,
-                            1.21138738, 1.19594416, 1.15219622])
+        correct = np.array([1.17994904, 1.18695089, 1.11105168,
+                            1.10063045, 1.09359232, 1.07340404])
         self.assertTrue(np.allclose(results, correct))
 
     def test_distance_nodes_nodes(self):

@@ -255,10 +255,7 @@ class AtomSet(Shape):
             return min(np.abs(np.dot(deltas, other.direction)))
         else:  # if other.kind is self.Kind.axial:
             deltas = self.cart_xyz.T - other.origin
-            norms = np.array([norm(row) for row in deltas])
-            # norms = norm(deltas, axis=1)
-            along = np.abs(np.dot(deltas, other.direction))
-            return min(norms ** 2 - along ** 2)
+            return min(norm(np.cross(delta, other.direction)) for delta in deltas)
 
     def dihedral(self, *others: 'AtomSet') -> float:
         """Torsion angle in degrees in (-180, 180], IUPAC sign convention.
