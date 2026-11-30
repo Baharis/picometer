@@ -1,12 +1,51 @@
 import os
-from typing import Iterable, List, Union
+from typing import Any, Iterable, List, Union
 
 import numpy as np
+import pandas as pd
 import uncertainties as uc
 import uncertainties.umath  # noqa: F401, makes `uc.umath` available
 
 
 AnyPath = Union[str, bytes, os.PathLike]
+
+
+def _contains_ufloat(values: Any) -> bool:
+    """True if `values` is a UFloat or any container holding at least one."""
+    if isinstance(values, uc.UFloat):
+        return True
+    if isinstance(values, (str, bytes)) or np.isscalar(values) or values is None:
+        return False
+    flat = np.ravel(np.asarray(values, dtype=object))
+    return any(isinstance(v, uc.UFloat) for v in flat)
+
+
+def set_values(df: pd.DataFrame, index: Any, columns: Any, values: Any) -> None:
+    """Do `df.loc[index, columns] = values` safely for mixed floats/UFloats.
+
+    pandas will not put a UFloat into a float64 column: pandas 3 raises
+    `TypeError` (pandas 2 only warned and upcast), and a *scalar* UFloat
+    crashes both with `AttributeError`, because UFloat defines a nested
+    class called `dtype` that pandas mistakes for a numpy dtype. Since
+    CIF values without su now load as plain floats, columns can legally
+    hold both. So: if `values` holds UFloats, make every target column
+    `object` first (creating it if missing); otherwise, turn object
+    arrays of plain numbers (e.g. results of `k @ uij` on an object
+    array) back into floats, which pandas 3 also refuses to put
+    into float64 columns as long as they are object-typed."""
+    cols = [columns] if isinstance(columns, str) else list(columns)
+    if _contains_ufloat(values):
+        for col in cols:
+            if col not in df.columns:
+                df[col] = pd.Series(np.nan, index=df.index, dtype=object)
+            elif df[col].dtype != object:
+                df[col] = df[col].astype(object)
+    elif getattr(values, 'dtype', None) == object:
+        try:
+            values = values.astype(float)
+        except (TypeError, ValueError):  # e.g. holds pd.NA; let pandas decide
+            pass
+    df.loc[index, columns] = values
 
 
 def norm(values: np.ndarray) -> uc.UFloat:

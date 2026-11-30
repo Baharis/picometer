@@ -12,7 +12,7 @@ import uncertainties.unumpy as unp
 
 from picometer.loader import StructuralDataLoader
 from picometer.shapes import degrees_between, Line, Plane, Shape, Vector3
-from picometer.utility import norm, uatan2
+from picometer.utility import norm, set_values, uatan2
 
 
 UFloatArray = npt.NDArray[np.object_]
@@ -156,12 +156,13 @@ class AtomSet(Shape):
                 abc_r = [self.base.a_r, self.base.b_r, self.base.c_r]
                 k = np.diag([1 / a for a in abc_r]) @ transformation.tf @ np.diag(abc_r)
                 uij_rot = k @ uij[mask] @ k.T
-                transformed.loc[mask, 'U11'] = uij_rot[:, 0, 0]
-                transformed.loc[mask, 'U22'] = uij_rot[:, 1, 1]
-                transformed.loc[mask, 'U33'] = uij_rot[:, 2, 2]
-                transformed.loc[mask, 'U12'] = uij_rot[:, 0, 1]
-                transformed.loc[mask, 'U13'] = uij_rot[:, 0, 2]
-                transformed.loc[mask, 'U23'] = uij_rot[:, 1, 2]
+                # `set_values` instead of `.loc`: float64 Uij columns may get UFloats
+                set_values(transformed, mask, 'U11', uij_rot[:, 0, 0])
+                set_values(transformed, mask, 'U22', uij_rot[:, 1, 1])
+                set_values(transformed, mask, 'U33', uij_rot[:, 2, 2])
+                set_values(transformed, mask, 'U12', uij_rot[:, 0, 1])
+                set_values(transformed, mask, 'U13', uij_rot[:, 0, 2])
+                set_values(transformed, mask, 'U23', uij_rot[:, 1, 2])
         return self.copy(table=transformed)
 
     @property

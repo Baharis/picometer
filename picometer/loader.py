@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 import re
 
-from picometer.utility import AnyPath, ustr2float, ustr2floats, ustr2ufloats
+from picometer.utility import AnyPath, set_values, ustr2float, ustr2floats, ustr2ufloats
 
 from hikari.dataframes import BaseFrame, CifBlock, CifFrame
 import numpy as np
@@ -52,10 +52,12 @@ class StructuralDataLoader:
         atom_ys = ustr2xs_func(c.get('_atom_site_fract_y', []))
         atom_zs = ustr2xs_func(c.get('_atom_site_fract_z', []))
         atom_u_isos = ustr2xs_func(c.get('_atom_site_U_iso_or_equiv', []))
+        # `set_values` rather than `.loc`: an atom with exact (su-less) values
+        # makes a float64 column, which a later UFloat cannot be written into
         for label, x, y, z in zip(atom_labels, atom_xs, atom_ys, atom_zs):
-            atoms.loc[label, ['x', 'y', 'z']] = [x, y, z]
+            set_values(atoms, label, ['x', 'y', 'z'], [x, y, z])
         for label, u_iso in zip(atom_labels, atom_u_isos):
-            atoms.loc[label, 'Uiso'] = u_iso
+            set_values(atoms, label, 'Uiso', u_iso)
         atom_labels = c.get('_atom_site_aniso_label', [])
         atom_u11s = ustr2xs_func(c.get('_atom_site_aniso_U_11', []))
         atom_u22s = ustr2xs_func(c.get('_atom_site_aniso_U_22', []))
@@ -65,7 +67,7 @@ class StructuralDataLoader:
         atom_u23s = ustr2xs_func(c.get('_atom_site_aniso_U_23', []))
         atom_us = zip(atom_u11s, atom_u22s, atom_u33s, atom_u12s, atom_u13s, atom_u23s)
         for label, us in zip(atom_labels, atom_us):
-            atoms.loc[label, ['U11', 'U22', 'U33', 'U12', 'U13', 'U23']] = list(us)
+            set_values(atoms, label, ['U11', 'U22', 'U33', 'U12', 'U13', 'U23'], list(us))
         return atoms
 
     def get_atoms_certain(self) -> pd.DataFrame:

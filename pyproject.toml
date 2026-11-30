@@ -8,7 +8,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=2",
-    "pandas>=2,<3",
+    "pandas>=2,<4",
     "pyyaml>=5",
     "hikari-toolkit>=0.3",
     "uncertainties>=3",
