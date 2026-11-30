@@ -10,9 +10,8 @@ import pandas as pd
 import uncertainties.unumpy as unp
 
 from picometer.loader import StructuralDataLoader
-from picometer.shapes import (are_synparallel, degrees_between, Line,
-                              Plane, Shape, Vector3)
-from picometer.utility import norm, ustr2float, ustr2ufloats
+from picometer.shapes import degrees_between, Line, Plane, Shape, Vector3
+from picometer.utility import norm, uatan2
 
 
 try:
@@ -247,12 +246,16 @@ class AtomSet(Shape):
             return min(norms ** 2 - along ** 2)
 
     def dihedral(self, *others: 'AtomSet') -> float:
+        """Torsion angle in degrees in (-180, 180], IUPAC sign convention.
+        Computed as atan2(|b2| b1.(b2 x b3), (b1 x b2).(b2 x b3)), which
+        keeps the sign and value well-defined near 0 and 180 degrees,
+        where the former arccos-based formula was numerically unstable."""
         assert all(o.kind is o.Kind.spatial for o in [self, *others])
         combined = sum(others, self)
         xyz = combined.cart_xyz.T
         assert len(combined) == 4, 'Input AtomSet must contain exactly 4 atoms'
-        plane1_dir = np.cross(xyz[0] - xyz[1], xyz[2] - xyz[1])
-        plane2_dir = np.cross(xyz[-3] - xyz[-2], xyz[-1] - xyz[-2])
-        twist_dir = np.cross(plane1_dir, plane2_dir)
-        sign = +1 if are_synparallel(twist_dir, xyz[2] - xyz[1]) else -1
-        return sign * degrees_between(plane1_dir, plane2_dir, normalize=False)
+        b1, b2, b3 = xyz[1] - xyz[0], xyz[2] - xyz[1], xyz[3] - xyz[2]
+        n1, n2 = np.cross(b1, b2), np.cross(b2, b3)
+        y = norm(b2) * sum(b1 * n2)
+        x = sum(n1 * n2)
+        return uatan2(y, x) * (180 / np.pi)
