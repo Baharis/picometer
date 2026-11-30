@@ -29,6 +29,7 @@ python-semantic-release = {version = "^9.11.1", python = "^3.10"}
 
 [tool.semantic_release]
 version_toml = ["pyproject.toml:tool.poetry.version", ]  # version location
+version_variables = ["citation.cff:version"]             # auto-update version in files
 branch = "master"                                        # branch to make releases of
 changelog_file = "CHANGELOG.md"                          # changelog file
 build_command = "pip install poetry && poetry build"     # build dists
