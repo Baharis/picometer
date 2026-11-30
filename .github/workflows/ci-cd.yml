@@ -53,7 +53,7 @@ jobs:
 
     steps:
     - name: Check-out repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
 
     - name: Set up Python
       uses: actions/setup-python@v5
@@ -109,10 +109,9 @@ jobs:
         python-version: "3.10"
 
     - name: Check-out repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v6
       with:
         fetch-depth: 0
-        ssh-key: ${{ secrets.CONTINUOUS_DEPLOYMENT_KEY }}
 
     - name: Use Python Semantic Release to prepare release
       id: release
@@ -125,7 +124,7 @@ jobs:
       if: steps.release.outputs.released == 'true'
       with:
         repository-url: https://test.pypi.org/legacy/
-        password: ${{ secrets.TEST_PYPI_PICOMETER_API_TOKEN }}
+        attestations: false
 
     - name: Test install from TestPyPI
       run: |
@@ -138,10 +137,14 @@ jobs:
       uses: pypa/gh-action-pypi-publish@release/v1
       if: steps.release.outputs.released == 'true'
       with:
-        password: ${{ secrets.PYPI_PICOMETER_API_TOKEN }}
+        skip-existing: true
 
     - name: Publish package distributions to GitHub Releases
       uses: python-semantic-release/publish-action@v9
       if: steps.release.outputs.released == 'true'
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: GitHub release and Zenodo archival success message
+      if: steps.release.outputs.released == 'true'
+      run: echo "GitHub Release published. Zenodo will archive it through its repository webhook."

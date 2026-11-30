@@ -153,7 +153,9 @@ class AtomSet(Shape):
             isnan = np.vectorize(lambda x: isinstance(x, float) and np.isnan(x))
             mask = ~isnan(uij).all(axis=(1, 2))
             if np.any(mask):
-                uij_rot = (s := transformation.tf) @ uij[mask] @ s.T
+                abc_r = [self.base.a_r, self.base.b_r, self.base.c_r]
+                k = np.diag([1 / a for a in abc_r]) @ transformation.tf @ np.diag(abc_r)
+                uij_rot = k @ uij[mask] @ k.T
                 transformed.loc[mask, 'U11'] = uij_rot[:, 0, 0]
                 transformed.loc[mask, 'U22'] = uij_rot[:, 1, 1]
                 transformed.loc[mask, 'U33'] = uij_rot[:, 2, 2]

@@ -1,0 +1,33 @@
+abstract: "Define and calculate geometric descriptors across multiple crystal structures."
+authors:
+  - affiliation: "Czech Academy of Sciences"
+    family-names: Tchoń
+    given-names: Daniel Mariusz
+    orcid: "https://orcid.org/0000-0003-4798-867X"
+cff-version: 1.2.0
+date-released: 2024-04-03
+license: "MIT"
+message: "If you use this software, please cite article and software version as shown below."
+title: Picometer
+url: "https://github.com/Baharis/picometer"
+version: "0.6.1"
+preferred-citation:
+  type: article
+  authors:
+  - affiliation: "Czech Academy of Sciences"
+    family-names: Tchoń
+    given-names: Daniel Mariusz
+    orcid: "https://orcid.org/0000-0003-4798-867X"
+  - affiliation: "University of Warsaw"
+    family-names: Makal
+    given-names: Anna
+    orcid: "https://orcid.org/0000-0001-9357-2670"
+  doi: "10.0000/00000"
+  journal: "Journal of Applied Crystallography"
+  month: 0
+  start: 0
+  end: 0
+  title: "Picometer"
+  issue: 0
+  volume: 0
+  year: 2027
