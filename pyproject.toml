@@ -30,7 +30,6 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Chemistry",
     "Topic :: Scientific/Engineering :: Physics",
 ]
-exclude = ["tests"]
 
 [project.urls]
 Homepage = "https://github.com/Baharis/picometer"
@@ -54,7 +53,6 @@ myst-nb = ">=1.1.2"
 sphinx-autoapi = ">=3"
 sphinx-rtd-theme = ">=3"
 jupyter = ">=1.1"
-python-semantic-release = {version = "^9.11.1", python = "^3.10"}
 
 [tool.semantic_release]
 version_toml = ["pyproject.toml:project.version", ]      # version location
