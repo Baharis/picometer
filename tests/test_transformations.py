@@ -17,23 +17,25 @@ class TestTransformations(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         with importlib.resources.path('tests', 'cobalt.cif') as cif_path:
-            cls.atoms = AtomSet.from_cif(str(cif_path))
+            cls.atoms = AtomSet.from_paths(str(cif_path), cov_path=None)
 
     def test_transform_coordinates(self) -> None:
+        # AtomSet.transform expects a symmetry code string, not an Operation;
+        # unp.nominal_values works for both float and UFloat coordinates
         t = self.atoms.table
-        t3 = self.atoms.transform(self.rot3_at_cobalt).table
-        t6 = self.atoms.transform(self.rot6_at_origin).table
-        self.assertAlmostEqual(t.at['Co1', 'x'].n, t3.at['Co1', 'x'].n, places=3)
-        self.assertAlmostEqual(t.at['Co1', 'y'].n, t3.at['Co1', 'y'].n, places=3)
-        self.assertAlmostEqual(t.at['Co1', 'z'].n, t3.at['Co1', 'z'].n, places=3)
-        self.assertNotAlmostEqual(t.at['Co1', 'x'].n, t6.at['Co1', 'x'].n, places=3)
-        self.assertNotAlmostEqual(t.at['Co1', 'y'].n, t6.at['Co1', 'y'].n, places=3)
-        self.assertAlmostEqual(t.at['Co1', 'z'].n, t6.at['Co1', 'z'].n, places=3)
+        t3 = self.atoms.transform(self.rot3_at_cobalt_code).table
+        t6 = self.atoms.transform(self.rot6_at_origin_code).table
+        self.assertAlmostEqual(unp.nominal_values(t.at['Co1', 'x']), unp.nominal_values(t3.at['Co1', 'x']), places=3)
+        self.assertAlmostEqual(unp.nominal_values(t.at['Co1', 'y']), unp.nominal_values(t3.at['Co1', 'y']), places=3)
+        self.assertAlmostEqual(unp.nominal_values(t.at['Co1', 'z']), unp.nominal_values(t3.at['Co1', 'z']), places=3)
+        self.assertNotAlmostEqual(unp.nominal_values(t.at['Co1', 'x']), unp.nominal_values(t6.at['Co1', 'x']), places=3)
+        self.assertNotAlmostEqual(unp.nominal_values(t.at['Co1', 'y']), unp.nominal_values(t6.at['Co1', 'y']), places=3)
+        self.assertAlmostEqual(unp.nominal_values(t.at['Co1', 'z']), unp.nominal_values(t6.at['Co1', 'z']), places=3)
 
     def test_transform_u_matrix(self) -> None:
         t = self.atoms.table
-        t3 = self.atoms.transform(self.rot3_at_cobalt).table
-        t6 = self.atoms.transform(self.rot6_at_origin).table
+        t3 = self.atoms.transform(self.rot3_at_cobalt_code).table
+        t6 = self.atoms.transform(self.rot6_at_origin_code).table
         us = ['U11', 'U22', 'U33', 'U12', 'U13', 'U23']
         np.testing.assert_allclose(
             unp.nominal_values(t.loc['Co1', us]),

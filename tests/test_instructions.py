@@ -122,8 +122,8 @@ class TestSettingInstructions(unittest.TestCase):
     def test_load_single(self):
         p = process(Routine.from_string(self.routine_text))
         for _, ms in p.model_states.items():
-            self.assertEqual(ms.atoms.table.loc['Fe', 'x'].nominal_value, 0.0)
-            self.assertEqual(ms.atoms.table.loc['Fe', 'x'].std_dev, 0.1)
+            self.assertEqual(unp.nominal_values(ms.atoms.table.loc['Fe', 'x']), 0.0)
+            self.assertEqual(unp.std_devs(ms.atoms.table.loc['Fe', 'x']), 0.0)
 
     def test_load_grep(self):
         routine2_text = get_yaml('test_instructions.yaml', lines=range(2))
@@ -299,11 +299,11 @@ class TestMeasuringInstructions(unittest.TestCase):
         self.routine_text += '  - select: cp_A\n'
         self.routine_text += '  - displacement\n'
         p = process(Routine.from_string(self.routine_text))
-        results = p.evaluation_table['C(11)_Uiso'].to_numpy()
-        self.assertEqual(results[0].n, 0.02)
+        results = unp.nominal_values(p.evaluation_table['C(11)_Uiso'].to_numpy())
+        self.assertEqual(results[0], 0.02)
         np.testing.assert_equal(results[1], np.nan)
-        results = p.evaluation_table['C(11)_U11'].to_numpy()
-        self.assertEqual(results[1].n, 0.02)
+        results = unp.nominal_values(p.evaluation_table['C(11)_U11'].to_numpy())
+        self.assertEqual(results[1], 0.02)
         np.testing.assert_equal(results[0], np.nan)
 
     def test_displacement_complete_uiso_from_umatrix(self):
@@ -325,9 +325,9 @@ class TestMeasuringInstructions(unittest.TestCase):
         r = 'settings:  \n  complete_umatrix_from_uiso: True\n' + self.routine_text
         r += '  - select: C(11)\n  - displacement\n'
         p = process(Routine.from_string(r))
-        results = p.evaluation_table['C(11)_U13'].to_numpy()
-        self.assertAlmostEqual(results[0].n, 0.010286, places=6)
-        self.assertAlmostEqual(results[1].n, 0.010286, places=6)
+        results = unp.nominal_values(p.evaluation_table['C(11)_U13'].to_numpy())
+        self.assertAlmostEqual(results[0], 0.010286, places=6)
+        self.assertAlmostEqual(results[1], 0.010286, places=6)
         np.testing.assert_equal(results[2], np.nan)
         np.testing.assert_equal(results[3], np.nan)
         np.testing.assert_equal(results[4], np.nan)

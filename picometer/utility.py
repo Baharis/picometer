@@ -4,14 +4,14 @@ from typing import Iterable, List, Union
 import numpy as np
 import uncertainties as uc
 import uncertainties.umath  # noqa: F401, makes `uc.umath` available
-import uncertainties.unumpy as unp
 
 
 AnyPath = Union[str, bytes, os.PathLike]
 
 
 def norm(values: np.ndarray) -> uc.UFloat:
-    return unp.sqrt(sum(values * values))
+    """`uc.umath.sqrt` returns a UFloat for UFloat input, float otherwise."""
+    return uc.umath.sqrt(sum(values * values))
 
 
 def uatan2(y, x):
@@ -36,4 +36,13 @@ def ustr2floats(s: Iterable[str]) -> List[float]:
 
 def ustr2ufloats(s: Iterable[str]) -> List[uc.UFloat]:
     """Convenience function to convert an iterable of u-strings to floats."""
-    return [uc.ufloat_fromstr(_) for _ in s]
+    return [ustr2ufloat(_) for _ in s]
+
+
+def ustr2ufloat(s: str) -> Union[float, uc.UFloat]:
+    """Convert "1.23(4)" to UFloat `1.23+/-0.04`, but "1.23" to float `1.23`.
+    In CIF, a value given without su is exact (fixed by symmetry or by
+    a constraint), not known to +/-1 in the last digit as `ufloat_fromstr`
+    would assume. A plain float is used rather than `ufloat(1.23, 0)`,
+    because `uncertainties` warns about UFloats with std_dev == 0."""
+    return uc.ufloat_fromstr(s) if '(' in s else float(s)

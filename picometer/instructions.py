@@ -212,7 +212,9 @@ class LoadInstructionHandler(BaseInstructionHandler):
         if Path(cif_path).is_file() and (cov_path is None or Path(cov_path).is_file()):
             self._load_model_state(cif_path, cov_path, block_name)
         else:
-            for cif, cov in zip(sorted(glob(cif_path)), sorted(glob(cov_path))):
+            cif_paths = sorted(glob(cif_path))
+            cov_paths = sorted(glob(cov_path)) if cov_path else [None] * len(cif_paths)
+            for cif, cov in zip(cif_paths, cov_paths):
                 self._load_model_state(cif, cov, block_name)
 
     def _load_model_state(self, cif_path, cov_path, block_name) -> None:
