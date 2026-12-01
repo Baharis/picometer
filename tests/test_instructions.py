@@ -549,5 +549,30 @@ class TestMeasuringInstructions(unittest.TestCase):
         self.assertEqual(original_routine, historic_routine)
 
 
+class TestAutoWriteShapes(unittest.TestCase):
+    def process(self, auto_write_shapes: bool):
+        with importlib.resources.path('tests', 'ferrocene1.cif') as cif_path:
+            routine = Routine.from_dict({
+                'settings': {'auto_write_shapes': auto_write_shapes},
+                'instructions': [{'load': str(cif_path)}, {'select': 'C.+'},
+                                 {'plane': 'cp'}, {'select': 'C.+'},
+                                 {'line': 'cp_line'}]})
+        return process(routine)
+
+    def test_shapes_are_not_written_by_default(self) -> None:
+        p = self.process(auto_write_shapes=False)
+        self.assertFalse(any(c.startswith('cp') for c in p.evaluation_table.columns))
+
+    def test_shapes_are_written_when_requested(self) -> None:
+        p = self.process(auto_write_shapes=True)
+        (ms_key, ms), = p.model_states.items()
+        for label in ['cp', 'cp_line']:
+            for vector_name in ['origin', 'direction']:
+                vector = getattr(ms.shapes[label], vector_name)
+                for axis, expected in zip('xyz', vector):
+                    column = f'{label}_{vector_name}_{axis}'
+                    self.assertEqual(p.evaluation_table.at[ms_key, column], expected)
+
+
 if __name__ == '__main__':
     unittest.main()

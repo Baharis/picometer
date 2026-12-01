@@ -189,6 +189,16 @@ class SerialInstructionHandler(BaseInstructionHandler):
     def handle_one(self, instruction: Instruction, ms_key: str, ms: ModelState) -> None:
         """Abstract function to handle a process a single model state"""
 
+    def _write_shape(self, ms_key: str, label: str, shape: ExplicitShape) -> None:
+        """If `auto_write_shapes`, write Cartesian origin & direction to table"""
+        if not self.processor.settings['auto_write_shapes']:
+            return
+        et = self.processor.evaluation_table
+        for vector_name in ['origin', 'direction']:
+            vector = getattr(shape, vector_name)
+            for axis, value in zip('xyz', vector):
+                set_values(et, ms_key, f'{label}_{vector_name}_{axis}', value)
+
     def _collect_shapes(self, ms: ModelState) -> list[ExplicitShape]:
         shapes = []
         for locator in self.processor.selection:
@@ -323,6 +333,7 @@ class LineInstructionHandler(SerialInstructionHandler):
         focus = ms.nodes.locate(self.processor.selection)
         line = focus.line
         ms.shapes[label] = line
+        self._write_shape(ms_key, label, line)
         logger.info(f'Defined line {label}: {line} for model state {ms_key}')
 
 
@@ -335,6 +346,7 @@ class PlaneInstructionsHandler(SerialInstructionHandler):
         focus = ms.nodes.locate(self.processor.selection)
         plane = focus.plane
         ms.shapes[label] = plane
+        self._write_shape(ms_key, label, plane)
         logger.info(f'Defined plane {label}: {plane} for model state {ms_key}')
 
 
