@@ -30,6 +30,30 @@ def get_test_path(file_name: str) -> str:
         return str(path)
 
 
+def bond_su_mismatches(cif_path: str, cov_path: str) -> tuple[int, list[str]]:
+    """Compare su of all bonds listed with su and without symmetry in the CIF
+    with these computed by picometer from CIF and covariance. Return the
+    number of bonds compared and descriptions of these whose su differs
+    by more than half a unit in the last digit given in the CIF."""
+    atoms = AtomSet.from_paths(cif_path, cov_path)
+    loader = StructuralDataLoader()
+    loader.load_cif(cif_path)
+    cif = loader.cif
+    bonds = zip(cif['_geom_bond_atom_site_label_1'], cif['_geom_bond_atom_site_label_2'],
+                cif['_geom_bond_distance'], cif['_geom_bond_site_symmetry_2'])
+    checked, mismatches = 0, []
+    for label1, label2, distance, symmetry in bonds:
+        if '(' not in distance or symmetry != '.':
+            continue
+        xyz1, xyz2 = atoms[label1].cart_xyz[:, 0], atoms[label2].cart_xyz[:, 0]
+        su = norm(xyz2 - xyz1).std_dev
+        last_digit = 10 ** -len(distance.split('(')[0].split('.')[1])
+        if abs(su - uc.ufloat_fromstr(distance).std_dev) > last_digit / 2:
+            mismatches.append(f'{label1}-{label2} {distance}: su {su:.5f}')
+        checked += 1
+    return checked, mismatches
+
+
 class TestMatrixTriu2Symm(unittest.TestCase):
     def test_vector_to_symmetric_matrix(self) -> None:
         expected = np.array([[1., 2., 3.], [2., 4., 5.], [3., 5., 6.]])
@@ -44,27 +68,50 @@ class TestMatrixTriu2Symm(unittest.TestCase):
 
 
 class TestReadOlex2Covariance(unittest.TestCase):
-    """Olex2 sucrose refinement: 23 non-H atoms with x, y, z, uiso; the
-    reference `sucrose.covariance.csv` is the same matrix as plain text."""
+    """NoSpherA2 (olex2.refine) sucrose refinement: x, y, z and either Uij or
+    Uiso of 23 non-H and 22 H atoms, 240 parameters in total. The reference
+    `sucrose_olex2.covariance.csv` is the same matrix as plain text, in U*."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.cov = read_olex2_covariance(Path(get_test_path('sucrose.npy')), BaseFrame())
-        csv_path = get_test_path('sucrose.covariance.csv')
+        cls.cif_path = get_test_path('sucrose_olex2.cif')
+        cls.npy_path = get_test_path('sucrose_olex2.npy')
+        csv_path = get_test_path('sucrose_olex2.covariance.csv')
         cls.expected = np.loadtxt(csv_path, delimiter=',')
         with open(csv_path, 'r') as csv_file:
             cls.expected_labels = csv_file.readline().lstrip('# ').strip().split(',')
 
     def test_matrix_matches_csv(self) -> None:
-        self.assertEqual(self.cov.shape, (92, 92))
-        np.testing.assert_array_equal(self.cov.to_numpy(), self.expected)
+        """A unit cubic cell has a* = b* = c* = 1, so it leaves U* as is."""
+        unit_cell = BaseFrame()
+        unit_cell.edit_cell(a=1., b=1., c=1., al=90., be=90., ga=90.)
+        cov = read_olex2_covariance(Path(self.npy_path), unit_cell)
+        self.assertEqual(cov.shape, (240, 240))
+        np.testing.assert_array_equal(cov.to_numpy(), self.expected)
 
     def test_labels_are_mapped(self) -> None:
-        self.assertEqual(self.cov.index[0], ('O001', 'x'))
-        self.assertEqual(self.cov.index[3], ('O001', 'Uiso'))
-        expected = [tuple(l.split('.')) for l in self.expected_labels]
-        self.assertEqual([(a, p.lower()) for a, p in self.cov.index], expected)
-        self.assertTrue(self.cov.index.equals(self.cov.columns))
+        cov = read_olex2_covariance(Path(self.npy_path), BaseFrame())
+        self.assertEqual(cov.index[0], ('O001', 'x'))
+        self.assertEqual(cov.index[3], ('O001', 'U11'))
+        self.assertEqual(cov.index[12], ('O002', 'Uiso'))
+        expected = [tuple(label.split('.')) for label in self.expected_labels]
+        self.assertEqual([(a, p.lower()) for a, p in cov.index], expected)
+        self.assertTrue(cov.index.equals(cov.columns))
+
+    def test_su_consistent_with_cif(self) -> None:
+        """Converted from U*, every su agrees with the CIF (no warning),
+        and every bond su written to the CIF is reproduced, which fails if
+        correlations are ignored. Unconverted Uij su would be ~60x off."""
+        with self.assertNoLogs('picometer.loader', 'WARNING'):
+            checked, mismatches = bond_su_mismatches(self.cif_path, self.npy_path)
+        self.assertEqual(checked, 24)
+        self.assertEqual(mismatches, [])
+
+    def test_hydrogen_atoms_are_correlated(self) -> None:
+        atoms = AtomSet.from_paths(self.cif_path, self.npy_path).table
+        h_x, o_x = atoms.at['H004', 'x'], atoms.at['O004', 'x']
+        self.assertIsInstance(h_x, uc.UFloat)
+        self.assertNotAlmostEqual(uc.correlation_matrix([h_x, o_x])[0, 1], 0.)
 
     def test_u_star_converted_to_cif(self) -> None:
         base = BaseFrame()
@@ -88,7 +135,7 @@ class TestReadOlex2Covariance(unittest.TestCase):
 
     def test_other_format_raises(self) -> None:
         with self.assertRaises(CovarianceFormatError):
-            read_olex2_covariance(Path(get_test_path('sucrose.covariance.csv')), BaseFrame())
+            read_olex2_covariance(Path(get_test_path('sucrose_olex2.covariance.csv')), BaseFrame())
 
     def test_wrong_number_of_labels_raises(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -132,7 +179,7 @@ class TestReadShelxlCovariance(unittest.TestCase):
         self.assertGreater(np.linalg.eigvalsh(self.cov.to_numpy())[0], 0)
 
     def test_other_format_raises(self) -> None:
-        for path in (get_test_path('sucrose.npy'), self.cif_path):
+        for path in (get_test_path('sucrose_olex2.npy'), self.cif_path):
             with self.assertRaises(CovarianceFormatError):
                 read_shelxl_covariance(Path(path), BaseFrame())
 
@@ -150,25 +197,12 @@ class TestReadShelxlCovariance(unittest.TestCase):
         self.assertAlmostEqual(uc.correlation_matrix([u_iso, x])[0, 1], -0.00368)
 
     def test_bond_su_match_shelxl(self) -> None:
-        """Every non-H bond su written by SHELXL to the CIF is reproduced
+        """Every bond su written by SHELXL to the CIF is reproduced
         to its last digit, which fails if correlations are ignored."""
         with self.assertNoLogs('picometer.loader', 'WARNING'):
-            atoms = AtomSet.from_paths(self.cif_path, self.mat_path)
-        loader = StructuralDataLoader()
-        loader.load_cif(self.cif_path)
-        cif = loader.cif
-        bonds = zip(cif['_geom_bond_atom_site_label_1'], cif['_geom_bond_atom_site_label_2'],
-                    cif['_geom_bond_distance'], cif['_geom_bond_site_symmetry_2'])
-        checked = 0
-        for label1, label2, distance, symmetry in bonds:
-            if '(' not in distance or symmetry != '.':
-                continue
-            xyz1, xyz2 = atoms[label1].cart_xyz[:, 0], atoms[label2].cart_xyz[:, 0]
-            su = norm(xyz2 - xyz1).std_dev
-            expected = uc.ufloat_fromstr(distance)
-            self.assertAlmostEqual(su, expected.std_dev, delta=0.5e-3, msg=f'{label1}-{label2}')
-            checked += 1
+            checked, mismatches = bond_su_mismatches(self.cif_path, self.mat_path)
         self.assertEqual(checked, 24)
+        self.assertEqual(mismatches, [])
 
 
 class TestCorrelatedAtoms(unittest.TestCase):
