@@ -62,7 +62,7 @@ def versorize(v: Vector3) -> Versor3:
 
 def degrees_between(v: Vector3, w: Vector3, normalize: bool = False) -> float:
     """Calculate angle between two vectors in degrees.
-    Uses atan2(|v x w|, v.w) instead of arccos(v.w / |v||w|): the latter
+    Uses ``atan2(|v x w|, v.w)`` instead of ``arccos(v.w / (|v| |w|))``: the latter
     may receive arguments marginally outside [-1, 1] due to rounding
     (yielding NaN) and loses precision close to 0 and 180 degrees."""
     assert v.shape == w.shape
@@ -78,10 +78,10 @@ def degrees_between(v: Vector3, w: Vector3, normalize: bool = False) -> float:
 def _degrees_between_parallel(v: Vector3, w: Vector3, cross: Vector3):
     """Angle between (anti)parallel UFloat vectors, 0 or 180 degrees.
 
-    |v x w| has no first derivative at 0, so linear propagation gives
+    ``|v x w|`` has no first derivative at 0, so linear propagation gives
     `0+/-nan` there (cf. Waser, Marsh & Cordes, 1973, Acta Cryst. B29,
     2703; XTAL LSQPL docs). At 0, v x w is, to first order, a zero-mean
-    vector perpendicular to v, and the angle is its length / |v||w|.
+    vector perpendicular to v, and the angle is its length / ``(|v| |w|)``.
     Its su is taken as the larger of the two principal standard
     deviations of v x w in that perpendicular plane (a conservative
     choice: the angle is not normally distributed there). It is
@@ -235,7 +235,7 @@ def linearise_versor(points: np.ndarray,
     dv_k = sum_{j != k} v_j (v_j . dM v_k) / (lambda_k - lambda_j)
     (e.g. Magnus, 1985, Econometric Theory 1, 179). Moving point i by
     dx_i changes M by dx_i d_i^T + d_i dx_i^T; shift of the centroid
-    does not contribute, since sum_i d_i = 0. Therefore
+    does not contribute, since sum_i d_i = 0. Therefore,
     dM v_k = sum_i [(d_i . v_k) dx_i + d_i (v_k . dx_i)].
 
     Taking dx_i = points_i - nominal(points_i), i.e. UFloats with zero

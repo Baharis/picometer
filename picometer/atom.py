@@ -271,7 +271,7 @@ class AtomSet(Shape):
 
     def dihedral(self, *others: 'AtomSet') -> float:
         """Torsion angle in degrees in (-180, 180], IUPAC sign convention.
-        Computed as atan2(|b2| b1.(b2 x b3), (b1 x b2).(b2 x b3)), which
+        Computed as ``atan2(|b2| b1.(b2 x b3), (b1 x b2).(b2 x b3))``, which
         keeps the sign and value well-defined near 0 and 180 degrees,
         where the former arccos-based formula was numerically unstable."""
         assert all(o.kind is o.Kind.spatial for o in [self, *others])
