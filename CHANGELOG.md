@@ -1,6 +1,146 @@
 # CHANGELOG
 
 
+## v0.7.0 (2026-12-01)
+
+### :arrow_up:
+
+- :arrow_up: Add support for pandas 3 ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### :art:
+
+- :art: Add a new `uatan2` that accepts both plain floats and UFloats
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### :bug:
+
+- :bug: Fix 2 bugs in distances formulas: missing sqrt and normalization; tests
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :bug: Fix __version__ being undefined at dev setup unless picometer is installed
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :bug: Fix issues with merge ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :bug: Fix U_iso calculation to account for skew, fix related tests
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### :busts_in_silhouette:
+
+- :busts_in_silhouette: Add citation.cff file with current (and future article) contributions
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### :construction_worker:
+
+- :construction_worker: Parse squash-merge commits, add manual release trigger
+  ([`c7f73c2`](https://github.com/Baharis/picometer/commit/c7f73c26f720561358574e8b8f4a727a34ce1dab))
+
+### :green_heart:
+
+- :green_heart: Do not include tests when poetry-packaging for PyPI
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :green_heart: Remove old CI file, add CD info message
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### :memo:
+
+- :memo: Fix the pipe issue with documentation, wrap using double backtick
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :memo: Update README.md to reflect changes to CLI interface
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### :sparkles:
+
+- :sparkles: Add --version, `picometer` cmd, split dev/doc dependencies, use poetry 2,
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Add `uncertainties_allow`/`force` to control program behavior
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Add a new numerically-stable dihedral function
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Add correlated uncertainty to fit shapes
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Add reading uncertainty from olex2 covariance file
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Add reading uncertainty from SHELXL .mat file + tests
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Build loader that holds all I learned about cov until now
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Covariance matrix reading from Olex2.refine with un-tasty scaling caveat (WIP)
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: If `auto_write_shapes`, write shapes in cartesian coords to output.
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Integrate covariance loading into the main pipeline WIP
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Log warnings and instructions (-v) to stderr
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :sparkles: Rough implementation of uncertainties handling - TODO Monte Carlo `np.linalg.svd`,
+  geometry functions & test_write fix ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### :white_check_mark:
+
+- :white_check_mark: Add new tests that check neuances of geometry calculations
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :white_check_mark: Add tests to new utility set_values
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :white_check_mark: Fix CI/CD, numpy, security issues found at PR
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :white_check_mark: Fix uncertainty tests, 1.23 now loads with 0 unc
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+- :white_check_mark: Move olex2 covariance loading tests, change test files.
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+### ✨
+
+- ✨ Propagate uncertainties, read covariance from SHELXL and Olex2
+  ([#12](https://github.com/Baharis/picometer/pull/12),
+  [`af73aad`](https://github.com/Baharis/picometer/commit/af73aad91850479271b0630cc890e1b7580e2ccc))
+
+
 ## v0.6.0 (2026-08-25)
 
 ### :sparkles:
@@ -13,16 +153,19 @@
 
 ### Other
 
-- ✨ Merge pull request #11 from Baharis/development
-  ([`d767813`](https://github.com/Baharis/picometer/commit/d76781324b861698445cb4c6a48ed150f16b4754))
-
-✨ Add instruction: read previous evaluation tables
-
 - 💚 Temporarily add workflow to publish 0.5.1 to PyPI
   ([`5a93686`](https://github.com/Baharis/picometer/commit/5a93686cda393a3d509791cc13678f96465865ca))
 
 - 💚 Upgrade publishing to avoid PyPI attestation issues in future
   ([`04f659b`](https://github.com/Baharis/picometer/commit/04f659b1cf6bbe452911f38acb675416e6dacc0a))
+
+### ✨
+
+- ✨ Add instruction: read previous evaluation tables
+  ([`d767813`](https://github.com/Baharis/picometer/commit/d76781324b861698445cb4c6a48ed150f16b4754))
+
+- ✨ Merge pull request #11 from Baharis/development
+  ([`d767813`](https://github.com/Baharis/picometer/commit/d76781324b861698445cb4c6a48ed150f16b4754))
 
 
 ## v0.5.1 (2026-08-24)
@@ -65,7 +208,10 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 - 🔀 Merge pull request #9 from Baharis/development
   ([`1d55263`](https://github.com/Baharis/picometer/commit/1d5526313c95177302f77ba6c37e8fa976819e91))
 
-✨ New feature: set to get `displacement_get_cartesian_eigenvalues`
+### ✨
+
+- ✨ New feature: set to get `displacement_get_cartesian_eigenvalues`
+  ([`1d55263`](https://github.com/Baharis/picometer/commit/1d5526313c95177302f77ba6c37e8fa976819e91))
 
 
 ## v0.4.0 (2025-06-19)
@@ -93,7 +239,7 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 - :sparkles: introduce `settings.complete_umatrix_from_uiso`
   ([`09f760e`](https://github.com/Baharis/picometer/commit/09f760eb3cb65edaf3fa30754a8fb8ee81a9f133))
 
-### Other
+### :white_check_mark:
 
 - :white_check_mark: Add a file `cobalt.cif` for testing
   ([`6faaae9`](https://github.com/Baharis/picometer/commit/6faaae9bae4d21aec2ecb69990a0ead6f2effbe3))
@@ -108,10 +254,15 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 - :white_check_mark: Test newly-implemented u-matrix transformation
   ([`6703b9b`](https://github.com/Baharis/picometer/commit/6703b9b1e9ec835c2120e6e4776dfd1e67e69ab8))
 
+### Other
+
 - 🔀 Merge pull request #8 from Baharis/development
   ([`46e7bd2`](https://github.com/Baharis/picometer/commit/46e7bd2c3209af7d1cdec64a6287316c84b6d0db))
 
-✨ Correctly transform the U matrix when applying transformations
+### ✨
+
+- ✨ Correctly transform the U matrix when applying transformations
+  ([`46e7bd2`](https://github.com/Baharis/picometer/commit/46e7bd2c3209af7d1cdec64a6287316c84b6d0db))
 
 
 ## v0.3.1 (2025-06-18)
@@ -119,17 +270,20 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 ### :bug:
 
 - :bug: Allow reading ADPs if they are present only for some of the atoms
+  ([`f767f71`](https://github.com/Baharis/picometer/commit/f767f716384d95452b0b2fc6bf9b931f4e6bebb7))
+
+- :bug: Allow reading ADPs if they are present only for some of the atoms
   ([`bf29368`](https://github.com/Baharis/picometer/commit/bf2936864ebb7849d3b5bce3f711e3678b76c691))
 
-### Other
+### :white_check_mark:
 
 - :white_check_mark: Reading from cif should work even if not all atoms are in `aniso` table
   ([`17ec964`](https://github.com/Baharis/picometer/commit/17ec964f9ed0ab3d0fc410909611bbb43487f1a9))
 
+### Other
+
 - 🔀 Merge pull request #7 from Baharis/development
   ([`f767f71`](https://github.com/Baharis/picometer/commit/f767f716384d95452b0b2fc6bf9b931f4e6bebb7))
-
-:bug: Allow reading ADPs if they are present only for some of the atoms
 
 
 ## v0.3.0 (2025-06-12)
@@ -138,6 +292,12 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 
 - :bug: Fix changed hikari interface `SymmOp` became `Operation` in v 0.3.2
   ([`152d0ee`](https://github.com/Baharis/picometer/commit/152d0ee64976ba23263f676f4f58596a56990202))
+
+### :construction_worker:
+
+- :construction_worker: Set `tool.semantic_release.major_on_zero` to avoid accidental release of
+  1.0.0
+  ([`e2c4db3`](https://github.com/Baharis/picometer/commit/e2c4db33e95ba6dedbcb379fc6e76c98e3cb18f7))
 
 ### :memo:
 
@@ -155,14 +315,12 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 - :sparkles: Add simple displacement readout (does not handle symmetry transformations)
   ([`eb48098`](https://github.com/Baharis/picometer/commit/eb48098d3852f82583b37952723b33655d462d7c))
 
-### Other
-
-- :construction_worker: Set `tool.semantic_release.major_on_zero` to avoid accidental release of
-  1.0.0
-  ([`e2c4db3`](https://github.com/Baharis/picometer/commit/e2c4db33e95ba6dedbcb379fc6e76c98e3cb18f7))
+### :test_tube:
 
 - :test_tube: Add a failing test for overwritten coordinates in table to do in future
   ([`fbddce6`](https://github.com/Baharis/picometer/commit/fbddce6da9d19d17cc8b62c89376d327e588c09d))
+
+### :white_check_mark:
 
 - :white_check_mark: Add `displacement` test, modify the `ferrocene1.cif` to have simple Uisos
   ([`521c555`](https://github.com/Baharis/picometer/commit/521c555e0cf3f459a8e2616fcbee0f9b0a42df5d))
@@ -174,13 +332,28 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
   `ferrocene2.cif`
   ([`e36f311`](https://github.com/Baharis/picometer/commit/e36f311f51a7507957c03b2fd3bc99836dfd19aa))
 
+### Other
+
 - 🔀 Merge pull request #6 from Baharis/development
   ([`8b6d2a6`](https://github.com/Baharis/picometer/commit/8b6d2a62976202ae9ff86851f4a3d73089c0e8cd))
 
-✨ Add fractional `coordinates` and `displacement` parameter commands
+### ✨
+
+- ✨ Add fractional `coordinates` and `displacement` parameter commands
+  ([`8b6d2a6`](https://github.com/Baharis/picometer/commit/8b6d2a62976202ae9ff86851f4a3d73089c0e8cd))
 
 
 ## v0.2.0 (2024-10-22)
+
+### :coffin:
+
+- :coffin: Remove unused process method registration decorators, main
+  ([`17ae683`](https://github.com/Baharis/picometer/commit/17ae68361d07f959135082b3d25ad06641dc199c))
+
+### :fire:
+
+- :fire: Clean newly unused code, imports
+  ([`a224000`](https://github.com/Baharis/picometer/commit/a2240004b06a2aa820cebeb65da9f1ecddcf1734))
 
 ### :memo:
 
@@ -189,6 +362,16 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 
 - :memo: Update docstrings
   ([`15d0ccf`](https://github.com/Baharis/picometer/commit/15d0ccf91f98d73f2245baca32226a3f222dd880))
+
+### :recycle:
+
+- :recycle: Generalize, make OOM code responsible for handling instructions
+  ([`e0fa239`](https://github.com/Baharis/picometer/commit/e0fa239cd4ed22bcf515f4730abad8549aa15620))
+
+### :rotating_light:
+
+- :rotating_light: Fix flake8 linting issues, mostly with `instructions.py`
+  ([`bdf203e`](https://github.com/Baharis/picometer/commit/bdf203ee1d35f6c107d9a53c3c9490324df82ceb))
 
 ### :sparkles:
 
@@ -210,27 +393,18 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 - :sparkles: Dihedral angles are now handled explicitly via 'dihedral' keyword/handler.
   ([`9364084`](https://github.com/Baharis/picometer/commit/9364084386d97365ce8a452d349430dc83a5b7c2))
 
-### Other
+- :sparkles: Improve `Routine`, `load`ing, add logging, fix dihedral handling
+  ([`63d0810`](https://github.com/Baharis/picometer/commit/63d081097275cb851bbd4d6f72cdaa158cbc6280))
 
-- :coffin: Remove unused process method registration decorators, main
-  ([`17ae683`](https://github.com/Baharis/picometer/commit/17ae68361d07f959135082b3d25ad06641dc199c))
-
-- :fire: Clean newly unused code, imports
-  ([`a224000`](https://github.com/Baharis/picometer/commit/a2240004b06a2aa820cebeb65da9f1ecddcf1734))
-
-- :recycle: Generalize, make OOM code responsible for handling instructions
-  ([`e0fa239`](https://github.com/Baharis/picometer/commit/e0fa239cd4ed22bcf515f4730abad8549aa15620))
-
-- :rotating_light: Fix flake8 linting issues, mostly with `instructions.py`
-  ([`bdf203e`](https://github.com/Baharis/picometer/commit/bdf203ee1d35f6c107d9a53c3c9490324df82ceb))
+### :white_check_mark:
 
 - :white_check_mark: Fix logging tests where closing file in temp dir removes it
   ([`85e04e2`](https://github.com/Baharis/picometer/commit/85e04e2a6ea1f5f165747dbb6bbe99eae8555a7f))
 
+### Other
+
 - Merge pull request #5 from Baharis/development
   ([`63d0810`](https://github.com/Baharis/picometer/commit/63d081097275cb851bbd4d6f72cdaa158cbc6280))
-
-:sparkles: Improve `Routine`, `load`ing, add logging, fix dihedral handling
 
 
 ## v0.1.3 (2024-10-16)
@@ -240,21 +414,25 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 - :bug: Fix: dihedral angles were always positive
   ([`a5e41f1`](https://github.com/Baharis/picometer/commit/a5e41f177ebc9c5ad8ac5ca67369af7e8d324164))
 
+### :green_heart:
+
+- :green_heart: semantic_release: prepend version commits with :bookmark:
+  ([`e080063`](https://github.com/Baharis/picometer/commit/e080063bea1c532890bf3b4f7f18747bf6e9c237))
+
 ### :memo:
 
 - :memo: Document `are_(syn/anti)parallel`, `are_perpendicular` func
   ([`ce2c5d2`](https://github.com/Baharis/picometer/commit/ce2c5d2aa549bf51e29795b664b851ce81826ac4))
 
-### Other
-
-- :green_heart: semantic_release: prepend version commits with :bookmark:
-  ([`e080063`](https://github.com/Baharis/picometer/commit/e080063bea1c532890bf3b4f7f18747bf6e9c237))
+### :white_check_mark:
 
 - :white_check_mark: Add tests for explicit syn- and anti-parallelism
   ([`12d815c`](https://github.com/Baharis/picometer/commit/12d815c4e01fd54df4f81c6f31ee8d93e750dbb8))
 
 - :white_check_mark: Explicitly, separately test for + and - dihedrals
   ([`0da665c`](https://github.com/Baharis/picometer/commit/0da665c653fd61f9025c348518c243a75841dd52))
+
+### Other
 
 - 🔀 Merge pull request #4 from Baharis/signed_dihedrals
   ([`fe9c262`](https://github.com/Baharis/picometer/commit/fe9c26232ea441a25836213023c85ea83dadb052))
@@ -269,23 +447,18 @@ Updated actions/checkout version from v4 to v6 in CI/CD workflow.
 - :arrow_down: Slightly relax dependencies
   ([`bb81fc8`](https://github.com/Baharis/picometer/commit/bb81fc8480779b7c6d37714d7b2119bf6cd14d53))
 
-### :memo:
-
-- :memo: Update `example.ipynb` to reflect current `README.md`
-  ([`506b613`](https://github.com/Baharis/picometer/commit/506b613c00e560b21652e9a20a9413115f93ddfd))
-
-### Other
-
-- 0.1.2
-  ([`2a2b66b`](https://github.com/Baharis/picometer/commit/2a2b66b026ff7ec130a69c1185aa6f268be06bd3))
-
-Automatically generated by python-semantic-release
+### :art:
 
 - :art: Fix linting issue in `test_shapes.py`
   ([`0670d9a`](https://github.com/Baharis/picometer/commit/0670d9a0ccc16002ab80cbb74ed4eacb8d005d43))
 
+### :construction_worker:
+
 - :construction_worker: Align semantic release parser with `https://gitmoji.dev/` spec
   ([`7167bf3`](https://github.com/Baharis/picometer/commit/7167bf3e7e6b055325618651ec0eec7ae3df16e0))
+
+- :construction_worker: Clear unused code, run all tests only on PR
+  ([`7f95c3f`](https://github.com/Baharis/picometer/commit/7f95c3f60bbae3c37638c416faf01cfdb3cef41a))
 
 - :construction_worker: Run all tests only on PR, 1 otherwise
   ([`e4a69d3`](https://github.com/Baharis/picometer/commit/e4a69d3957b734ff54e6eb6e5a28f9ad863ee367))
@@ -341,11 +514,15 @@ Automatically generated by python-semantic-release
 - :construction_worker: Run all tests only on PR, 1 otherwise
   ([`2a25d4d`](https://github.com/Baharis/picometer/commit/2a25d4dca2011f8665cfb37c23a9fa1f97d819e8))
 
+### :fire:
+
 - :fire: Remove `picometer_process.py` superseded by `__main__.py`
   ([`f8e1af8`](https://github.com/Baharis/picometer/commit/f8e1af88e84ad53a80d5a7be4610656437e6e2d1))
 
 - :fire: Remove `requirements.dev.txt` superseded by poetry
   ([`b1d9a65`](https://github.com/Baharis/picometer/commit/b1d9a65b2db49f7e82d6c58512e4e1dcc9eb106e))
+
+### :green_heart:
 
 - :green_heart: Don't specify python version in step name if variable
   ([`67b2703`](https://github.com/Baharis/picometer/commit/67b2703dc238f920bd573d15764c984dffbb65e7))
@@ -359,26 +536,35 @@ Automatically generated by python-semantic-release
 - :green_heart: Force reinstall pip to version before 24.1
   ([`5bd3972`](https://github.com/Baharis/picometer/commit/5bd3972ff0d6b9814fe0b96139b1c86c9b886b5d))
 
+### :memo:
+
+- :memo: Update `example.ipynb` to reflect current `README.md`
+  ([`506b613`](https://github.com/Baharis/picometer/commit/506b613c00e560b21652e9a20a9413115f93ddfd))
+
+### :truck:
+
 - :truck: Move `CONDUCT.md` to `CODE_OF_CONDUCT.md`
   ([`6f465f8`](https://github.com/Baharis/picometer/commit/6f465f83495b83f8649c67df4d5ae8bf1ab422e7))
+
+### Other
+
+- 0.1.2
+  ([`2a2b66b`](https://github.com/Baharis/picometer/commit/2a2b66b026ff7ec130a69c1185aa6f268be06bd3))
+
+Automatically generated by python-semantic-release
 
 - Merge pull request #3 from Baharis/development
   ([`7f95c3f`](https://github.com/Baharis/picometer/commit/7f95c3f60bbae3c37638c416faf01cfdb3cef41a))
 
-:construction_worker: Clear unused code, run all tests only on PR
-
 
 ## v0.1.1 (2024-10-15)
 
-### Other
-
-- 0.1.1
-  ([`3045fc5`](https://github.com/Baharis/picometer/commit/3045fc57b7ee293a570aec89dfdce3eb566dfd88))
-
-Automatically generated by python-semantic-release
+### :fire:
 
 - :fire: Remove failed attempt at semantic versioning check in CI
   ([`b38b1be`](https://github.com/Baharis/picometer/commit/b38b1bec5580bb0e185b4f6d72fc0e72282c8bcd))
+
+### :green_heart:
 
 - :green_heart: Add write permissions to the GitHub CD actions
   ([`c8bd378`](https://github.com/Baharis/picometer/commit/c8bd3787ad7e9aec7fd818d1f15ef0c18b92b9a9))
@@ -386,11 +572,21 @@ Automatically generated by python-semantic-release
 - :green_heart: During CD, checkout with ssh-key to avoid master protection
   ([`3abee66`](https://github.com/Baharis/picometer/commit/3abee665b4f5d5fb9ea921b0d3284f360ecb83dc))
 
+- :green_heart: Switch to automatic versioning and improve documentation
+  ([`10e2835`](https://github.com/Baharis/picometer/commit/10e283568b41295c458216d902314751b981d999))
+
 - :green_heart: Upgrade deprecated `codecov/codecov-action@v3` to `v4`
   ([`9a6bb0d`](https://github.com/Baharis/picometer/commit/9a6bb0d566974e98c1789fd7f2fd24291723f4f1))
 
 - :green_heart: Upgrade to `actions/setup-python@v5`, wrap python-version "1.10"
   ([`f644b86`](https://github.com/Baharis/picometer/commit/f644b86f31c5b18a52e9fa34a69fe16e290a1abd))
+
+### Other
+
+- 0.1.1
+  ([`3045fc5`](https://github.com/Baharis/picometer/commit/3045fc57b7ee293a570aec89dfdce3eb566dfd88))
+
+Automatically generated by python-semantic-release
 
 - Merge branch 'development'
   ([`b82347b`](https://github.com/Baharis/picometer/commit/b82347bfa6d50d70adf86b695e2afcfcd7a9f13e))
@@ -401,8 +597,6 @@ Automatically generated by python-semantic-release
 - Merge pull request #2 from Baharis/development
   ([`10e2835`](https://github.com/Baharis/picometer/commit/10e283568b41295c458216d902314751b981d999))
 
-:green_heart: Switch to automatic versioning and improve documentation
-
 
 ## v0.1.0 (2024-10-14)
 
@@ -410,6 +604,11 @@ Automatically generated by python-semantic-release
 
 - :bug: Fix command line interface for the package
   ([`a177cba`](https://github.com/Baharis/picometer/commit/a177cba794e57be1d1994f046e694a9fb73f6ba5))
+
+### :fire:
+
+- :fire: Remove `requirements.(dev.)txt` superseded by `pyproject.toml`
+  ([`11c3ed4`](https://github.com/Baharis/picometer/commit/11c3ed4b542d042d15f4db736a5cdd048a847ba9))
 
 ### :memo:
 
@@ -420,9 +619,6 @@ Automatically generated by python-semantic-release
 
 - "make sure to set your default shell to bash when on Windows."
   ([`a4cbd41`](https://github.com/Baharis/picometer/commit/a4cbd415dfd8a8b0138219f636df99b6e0897347))
-
-- :fire: Remove `requirements.(dev.)txt` superseded by `pyproject.toml`
-  ([`11c3ed4`](https://github.com/Baharis/picometer/commit/11c3ed4b542d042d15f4db736a5cdd048a847ba9))
 
 - `[tool.poetry.dev-dependencies]` is deprecated
   ([`937ace0`](https://github.com/Baharis/picometer/commit/937ace07d59c0f1a829abfe7d1525a7e00c1650f))

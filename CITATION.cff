@@ -10,7 +10,7 @@ license: "MIT"
 message: "If you use this software, please cite article and software version as shown below."
 title: Picometer
 url: "https://github.com/Baharis/picometer"
-version: "0.6.1"
+version: "0.7.0"
 preferred-citation:
   type: article
   authors:
