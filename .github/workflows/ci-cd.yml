@@ -10,8 +10,7 @@ on:
     branches: [ "master", "development" ]
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   setup:
@@ -98,6 +97,11 @@ jobs:
 
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
+    # Write access to tag/push the release commit, id-token for PyPI trusted publishing
+    permissions:
+      contents: write
+      id-token: write
+
     # Set up operating system
     runs-on: ubuntu-latest
 
@@ -127,6 +131,7 @@ jobs:
         attestations: false
 
     - name: Test install from TestPyPI
+      if: steps.release.outputs.released == 'true'
       run: |
           pip install \
           --index-url https://test.pypi.org/simple/ \

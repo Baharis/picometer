@@ -9,7 +9,7 @@ import numpy.typing as npt
 import uncertainties as uc
 import uncertainties.unumpy as unp
 
-from picometer.utility import contains_ufloat, nominal, norm, uabs, uatan2
+from picometer.utility import contains_ufloat, nominal, norm, uabs, uatan2, ucross
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def are_antiparallel(v: Vector3, w: Vector3) -> bool:
 def are_perpendicular(v: Vector3, w: Vector3) -> bool:
     """Check in input vectors are perpendicular"""
     v, w = unp.nominal_values(v), unp.nominal_values(w)
-    return abs(norm(v) * norm(w) - norm(np.cross(v, w))) < 1E-8
+    return abs(norm(v) * norm(w) - norm(ucross(v, w))) < 1E-8
 
 
 def versorize(v: Vector3) -> Versor3:
@@ -66,7 +66,7 @@ def degrees_between(v: Vector3, w: Vector3, normalize: bool = False) -> float:
     may receive arguments marginally outside [-1, 1] due to rounding
     (yielding NaN) and loses precision close to 0 and 180 degrees."""
     assert v.shape == w.shape
-    cross = np.cross(v, w)
+    cross = ucross(v, w)
     if contains_ufloat(cross) and are_parallel(v, w):
         deg = _degrees_between_parallel(v, w, cross)
     else:
@@ -174,7 +174,7 @@ class Line(ExplicitShape):
             d = self.direction
             return norm(delta - (np.dot(d, delta) * d))
         else:
-            shortest_direction = np.cross(self.direction, other.direction)
+            shortest_direction = ucross(self.direction, other.direction)
             shortest_direction = shortest_direction / norm(shortest_direction)
             return uabs(np.dot(delta, shortest_direction))
 

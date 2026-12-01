@@ -141,16 +141,16 @@ The following instructions are currently supported by picometer:
 ## Contributing
 
 Interested in contributing? Check out the
-[contributing guidelines](CONTRIBUTING.md).
+[contributing guidelines](https://github.com/Baharis/picometer/blob/master/CONTRIBUTING.md).
 Please note that this project is released with
-a [Code of Conduct](CODE_OF_CONDUCT.md).
+a [Code of Conduct](https://github.com/Baharis/picometer/blob/master/CODE_OF_CONDUCT.md).
 By contributing to this project, you agree to abide by its terms.
 
 
 ## License
 
 `picometer` was created by Daniel Tchoń.
-It is licensed under the terms of the [MIT license](LICENSE).
+It is licensed under the terms of the [MIT license](https://github.com/Baharis/picometer/blob/master/LICENSE).
 
 
 ## Credits

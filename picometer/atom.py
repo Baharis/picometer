@@ -12,7 +12,7 @@ import uncertainties.unumpy as unp
 
 from picometer.loader import StructuralDataLoader
 from picometer.shapes import degrees_between, Line, Plane, Shape, Vector3
-from picometer.utility import nominal, norm, set_values, uabs, uatan2
+from picometer.utility import nominal, norm, set_values, uabs, uatan2, ucross
 
 
 UFloatArray = npt.NDArray[np.object_]
@@ -266,7 +266,7 @@ class AtomSet(Shape):
             return min((uabs(d) for d in np.dot(deltas, other.direction)), key=nominal)
         else:  # if other.kind is self.Kind.axial:
             deltas = self.cart_xyz.T - other.origin
-            return min((norm(np.cross(delta, other.direction))
+            return min((norm(ucross(delta, other.direction))
                         for delta in deltas), key=nominal)
 
     def dihedral(self, *others: 'AtomSet') -> float:
@@ -279,7 +279,7 @@ class AtomSet(Shape):
         xyz = combined.cart_xyz.T
         assert len(combined) == 4, 'Input AtomSet must contain exactly 4 atoms'
         b1, b2, b3 = xyz[1] - xyz[0], xyz[2] - xyz[1], xyz[3] - xyz[2]
-        n1, n2 = np.cross(b1, b2), np.cross(b2, b3)
+        n1, n2 = ucross(b1, b2), ucross(b2, b3)
         y = norm(b2) * sum(b1 * n2)
         x = sum(n1 * n2)
         return uatan2(y, x) * (180 / np.pi)

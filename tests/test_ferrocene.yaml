@@ -2,7 +2,12 @@ settings:
   auto_write_unit_cell: False
   clear_selection_after_use: True
 instructions:
-  - load: "*ferrocene*.cif"
+  - load: $ferrocene1  # tests will substitute it with ./ferrocene1.cif
+  - load: $ferrocene2  # tests will substitute it with ./ferrocene2.cif
+  - load: $ferrocene3  # tests will substitute it with ./ferrocene3.cif
+  - load: $ferrocene4  # tests will substitute it with ./ferrocene4.cif
+  - load: $ferrocene5  # tests will substitute it with ./ferrocene5.cif
+  - load: $ferrocene6  # tests will substitute it with ./ferrocene6.cif
   - select: Fe
   - group: iron
   - select: C.+

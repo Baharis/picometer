@@ -96,3 +96,13 @@ def ustr2ufloat(s: str) -> Union[float, uc.UFloat]:
     would assume. A plain float is used rather than `ufloat(1.23, 0)`,
     because `uncertainties` warns about UFloats with std_dev == 0."""
     return uc.ufloat_fromstr(s) if '(' in s else float(s)
+
+
+def ucross(v: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """Cross product of two 3-vectors that may hold UFloats (object dtype).
+    Replaces ``np.cross``, which in numpy < 2.3 fails on mixed float/object
+    input with ``_UFuncOutputCastingError``."""
+    v, w = np.asarray(v), np.asarray(w)
+    return np.array([v[1] * w[2] - v[2] * w[1],
+                     v[2] * w[0] - v[0] * w[2],
+                     v[0] * w[1] - v[1] * w[0]])
