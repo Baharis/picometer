@@ -1,5 +1,5 @@
 from copy import deepcopy
-from typing import Annotated, Dict, Literal, NamedTuple, Sequence
+from typing import Annotated, Dict, Literal, NamedTuple, Optional, Sequence
 import logging
 
 from hikari.dataframes import BaseFrame, CifFrame
@@ -77,14 +77,29 @@ class AtomSet(Shape):
         return self.copy(table=deepcopy(self.table[mask]))
 
     @classmethod
-    def from_paths(cls, cif_path: str, cov_path: str, block_name: str = None) -> 'AtomSet':
-        """Initialize from cif file using hikari's `BaseFrame` and `CifFrame`"""
+    def from_paths(
+            cls,
+            cif_path: str,
+            cov_path: Optional[str],
+            block_name: str = None,
+            uncertainties_force: bool = False,
+            uncertainties_allow: bool = True,
+    ) -> 'AtomSet':
+        """Initialize from cif file using hikari's `BaseFrame` and `CifFrame`.
+        Atoms get correlated su if `cov_path` is given and `uncertainties_allow`;
+        else independent su from cif if `uncertainties_force`; else no su.
+        Forcing uncertainties that are not allowed is a contradiction."""
+        if uncertainties_force and not uncertainties_allow:
+            raise ValueError('Settings `uncertainties_force: True` and '
+                             '`uncertainties_allow: False` are contradictory')
         loader = StructuralDataLoader()
         loader.load_cif(cif_path, block_name)
         base = loader.get_base()
-        if cov_path is not None:
+        if cov_path is not None and uncertainties_allow:
             loader.load_cov(cov_path)
             return cls(base=base, table=loader.get_atoms_correlated())
+        if uncertainties_force:
+            return cls(base=base, table=loader.get_atoms_uncorrelated())
         return cls(base=base, table=loader.get_atoms_certain())
 
     @property

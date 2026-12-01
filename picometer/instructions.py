@@ -229,7 +229,11 @@ class LoadInstructionHandler(BaseInstructionHandler):
                 self._load_model_state(cif, cov, block_name)
 
     def _load_model_state(self, cif_path, cov_path, block_name) -> None:
-        atoms = AtomSet.from_paths(cif_path, cov_path, block_name)
+        atoms = AtomSet.from_paths(
+            cif_path, cov_path, block_name,
+            uncertainties_force=self.processor.settings['uncertainties_force'],
+            uncertainties_allow=self.processor.settings['uncertainties_allow'],
+        )
         label = cif_path + (':' + block_name if block_name else '')
         self.processor.model_states[label] = ModelState(atoms=atoms)
         logger.info(f'Loaded model state {label}')
