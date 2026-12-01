@@ -69,21 +69,30 @@ created during installation following instructions therein.
 Running the program with no arguments produces the help string.
 
 ```shell
-python -m picometer
+picometer
 ```
 ```text
-usage: picometer [-h] filename
+usage: picometer [-h] [--version] [-v] filename
 
 Precisely define and measure across multiple crystal structures
 
 positional arguments:
-  filename    Path to yaml file with routine settings and instructions
+  filename       Path to yaml file with routine settings and instructions
 
 options:
-  -h, --help  show this help message and exit
+  -h, --help     show this help message and exit
+  --version      show program's version number and exit
+  -v, --verbose  Print more to the terminal: -v progress, -vv picometer debug
+                 and other INFO, -vvv debug of all libraries
 
 Author: Daniel Tchoń, baharis @ GitHub
 ```
+
+Warnings and errors are always printed to the terminal.
+The `-v` flag can be stacked to print more:
+`picometer -v routine.yaml` reports progress of each instruction,
+while `-vv` and `-vvv` add debugging details.
+A log is also saved to `picometer.log`.
 
 Picometer inputs its settings and instructions from an input
 [`.yaml`](https://en.wikipedia.org/wiki/YAML) file.
@@ -102,7 +111,7 @@ on the example provided.
 The following instructions are currently supported by picometer:
 - **Input/output instructions**
   - `load` model from a cif file, given `filename` or mapping syntax:
-    `{path: filename.cif, block: cif_block}`.
+    `{cif: filename.cif, block: cif_block}`.
   - `write` table with all evaluations to a csv file.
   - `read` table with previous evaluation (to append further).
 - **Selection instructions**
@@ -132,16 +141,16 @@ The following instructions are currently supported by picometer:
 ## Contributing
 
 Interested in contributing? Check out the
-[contributing guidelines](CONTRIBUTING.md).
+[contributing guidelines](https://github.com/Baharis/picometer/blob/master/CONTRIBUTING.md).
 Please note that this project is released with
-a [Code of Conduct](CODE_OF_CONDUCT).
+a [Code of Conduct](https://github.com/Baharis/picometer/blob/master/CODE_OF_CONDUCT.md).
 By contributing to this project, you agree to abide by its terms.
 
 
 ## License
 
 `picometer` was created by Daniel Tchoń.
-It is licensed under the terms of the [MIT license](LICENSE).
+It is licensed under the terms of the [MIT license](https://github.com/Baharis/picometer/blob/master/LICENSE).
 
 
 ## Credits

@@ -1,24 +1,28 @@
 from copy import deepcopy
+from typing import Annotated, Dict, Literal, NamedTuple, Optional, Sequence
 import logging
-from typing import Dict, NamedTuple, List, Sequence
 
 from hikari.dataframes import BaseFrame, CifFrame
+from hikari.symmetry import Operation
 from numpy.linalg import norm
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
+import uncertainties.unumpy as unp
 
-from picometer.shapes import (are_synparallel, degrees_between, Line,
-                              Plane, Shape, Vector3)
-from picometer.utility import ustr2float, ustr2floats
+from picometer.loader import StructuralDataLoader
+from picometer.shapes import degrees_between, Line, Plane, Shape, Vector3
+from picometer.utility import nominal, norm, set_values, uabs, uatan2, ucross
 
 
-try:
-    from hikari.symmetry import Operation
-except ImportError:  # hikari version < 0.3.0
-    from hikari.symmetry import SymmOp as Operation
+UFloatArray = npt.NDArray[np.object_]
+UFloatArray3x3 = Annotated[npt.NDArray[np.object_], Literal[3, 3]]
+UFloatArrayNx3 = Annotated[npt.NDArray[np.object_], Literal['N', 3]]
+UFloatArrayNx3x3 = Annotated[npt.NDArray[np.object_], Literal['N', 3, 3]]
 
 
 logger = logging.getLogger(__name__)
+
 
 
 class Locator(NamedTuple):
@@ -38,7 +42,7 @@ class Locator(NamedTuple):
         return self.label is not None
 
 
-group_registry: Dict[str, List[Locator]] = {}
+group_registry: Dict[str, list[Locator]] = {}
 
 
 class AtomSet(Shape):
@@ -47,14 +51,12 @@ class AtomSet(Shape):
     kind = Shape.Kind.spatial
 
     def __init__(self,
-                 bf: BaseFrame = None,
+                 base: BaseFrame = None,
                  table: pd.DataFrame = None,
                  ) -> None:
-
-        logger.debug(f'Created atom set with {bf!r} and '
-                     f'{len(table) if table is not None else 0}-element table')
-        self.base = bf
+        self.base = base
         self.table = table
+        logger.debug(f'Created AtomSet with {base!r} and {len(self)} elements')
 
     def __len__(self) -> int:
         return len(self.table) if self.table is not None else 0
@@ -64,80 +66,76 @@ class AtomSet(Shape):
             return other
         elif not (other.base or other.table):
             return self
-        return self.__class__(self.base, pd.concat([self.table, other.table], axis=0))
+        return self.copy(table=pd.concat([self.table, other.table], axis=0))
 
-    def __getitem__(self, item) -> 'AtomSet':
-        return self.__class__(bf=self.base, table=self.table[item])
+    def __getitem__(self, key: str) -> 'AtomSet':
+        """A slice of self with subset of atoms selected with label or regex."""
+        mask = self.table.index == key
+        if not any(mask):  # noqa: mask will in fact be Iterable
+            mask = self.table.index.str.match(key)
+        logger.debug(f'Selected {sum(mask)} atoms with {key=}')
+        return self.copy(table=deepcopy(self.table[mask]))
 
     @classmethod
-    def from_cif(cls, cif_path: str, block_name: str = None) -> 'AtomSet':
-        """Initialize from cif file using hikari's `BaseFrame` and `CifFrame`"""
-        bf = BaseFrame()
-        cf = CifFrame()
-        cf.read(cif_path)
-        block_name = block_name if block_name else list(cf.keys())[0]
-        cb = cf[block_name]
-        bf.edit_cell(a=ustr2float(cb['_cell_length_a']),
-                     b=ustr2float(cb['_cell_length_b']),
-                     c=ustr2float(cb['_cell_length_c']),
-                     al=ustr2float(cb['_cell_angle_alpha']),
-                     be=ustr2float(cb['_cell_angle_beta']),
-                     ga=ustr2float(cb['_cell_angle_gamma']))
-
-        atoms = pd.DataFrame()
-
-        atom_labels = cb.get('_atom_site_label', [])
-        atom_xs = ustr2floats(cb.get('_atom_site_fract_x', []))
-        atom_ys = ustr2floats(cb.get('_atom_site_fract_y', []))
-        atom_zs = ustr2floats(cb.get('_atom_site_fract_z', []))
-        atom_u_isos = ustr2floats(cb.get('_atom_site_U_iso_or_equiv', []))
-        for label, x, y, z in zip(atom_labels, atom_xs, atom_ys, atom_zs):
-            atoms.loc[label, ['fract_x', 'fract_y', 'fract_z']] = [x, y, z]
-        for label, u_iso in zip(atom_labels, atom_u_isos):
-            atoms.loc[label, 'Uiso'] = u_iso
-
-        atom_labels = cb.get('_atom_site_aniso_label', [])
-        atom_u11s = ustr2floats(cb.get('_atom_site_aniso_U_11', []))
-        atom_u22s = ustr2floats(cb.get('_atom_site_aniso_U_22', []))
-        atom_u33s = ustr2floats(cb.get('_atom_site_aniso_U_33', []))
-        atom_u12s = ustr2floats(cb.get('_atom_site_aniso_U_12', []))
-        atom_u13s = ustr2floats(cb.get('_atom_site_aniso_U_13', []))
-        atom_u23s = ustr2floats(cb.get('_atom_site_aniso_U_23', []))
-        atom_us = zip(atom_u11s, atom_u22s, atom_u33s, atom_u12s, atom_u13s, atom_u23s)
-        for label, us in zip(atom_labels, atom_us):
-            atoms.loc[label, ['U11', 'U22', 'U33', 'U12', 'U13', 'U23']] = list(us)
-
-        for col in atoms.columns:
-            atoms[col] = pd.to_numeric(atoms[col], errors='coerce')
-        return AtomSet(bf, atoms)
+    def from_paths(
+            cls,
+            cif_path: str,
+            cov_path: Optional[str],
+            block_name: str = None,
+            uncertainties_force: bool = False,
+            uncertainties_allow: bool = True,
+    ) -> 'AtomSet':
+        """Initialize from cif file using hikari's `BaseFrame` and `CifFrame`.
+        Atoms get correlated su if `cov_path` is given and `uncertainties_allow`;
+        else independent su from cif if `uncertainties_force`; else no su.
+        Forcing uncertainties that are not allowed is a contradiction."""
+        if uncertainties_force and not uncertainties_allow:
+            raise ValueError('Settings `uncertainties_force: True` and '
+                             '`uncertainties_allow: False` are contradictory')
+        loader = StructuralDataLoader()
+        loader.load_cif(cif_path, block_name)
+        base = loader.get_base()
+        if cov_path is not None and uncertainties_allow:
+            loader.load_cov(cov_path)
+            return cls(base=base, table=loader.get_atoms_correlated())
+        if uncertainties_force:
+            return cls(base=base, table=loader.get_atoms_uncorrelated())
+        return cls(base=base, table=loader.get_atoms_certain())
 
     @property
-    def fract_xyz(self) -> np.ndarray:
-        return np.vstack([self.table['fract_' + k].to_numpy() for k in 'xyz'])
+    def fract_xyz(self) -> UFloatArrayNx3:
+        """A 3xN numpy array with the fractional coordinates as UFloats."""
+        return np.vstack([self.table[k].to_numpy() for k in 'xyz'])
 
     @property
-    def cart_xyz(self) -> np.ndarray:
+    def cart_xyz(self) -> UFloatArrayNx3:
         return self.orthogonalise(self.fract_xyz)
 
     @property
-    def fract_uij(self) -> np.ndarray:
+    def fract_uij(self) -> UFloatArrayNx3x3:
         """Return a 3D array i.e. stack of 3x3 fract. displacement tensors."""
         t = self.table
         default = pd.Series([np.nan] * len(t), index=t.index)
-        uij = np.zeros((len(t), 3, 3), dtype=np.float64)
-        uij[:, 0, 0] = t.get('U11', default).to_numpy(dtype=np.float64)
-        uij[:, 1, 1] = t.get('U22', default).to_numpy(dtype=np.float64)
-        uij[:, 2, 2] = t.get('U33', default).to_numpy(dtype=np.float64)
-        uij[:, 0, 1] = uij[:, 1, 0] = t.get('U12', default).to_numpy(dtype=np.float64)
-        uij[:, 0, 2] = uij[:, 2, 0] = t.get('U13', default).to_numpy(dtype=np.float64)
-        uij[:, 1, 2] = uij[:, 2, 1] = t.get('U23', default).to_numpy(dtype=np.float64)
+        uij = np.zeros((len(t), 3, 3), dtype=np.object_)
+        uij[:, 0, 0] = t.get('U11', default)
+        uij[:, 1, 1] = t.get('U22', default)
+        uij[:, 2, 2] = t.get('U33', default)
+        uij[:, 0, 1] = uij[:, 1, 0] = t.get('U12', default)
+        uij[:, 0, 2] = uij[:, 2, 0] = t.get('U13', default)
+        uij[:, 1, 2] = uij[:, 2, 1] = t.get('U23', default)
         return uij
 
-    def fractionalise(self, cart_xyz: np.ndarray) -> np.ndarray:
-        """Multiply 3xN vector by crystallographic matrix to get fract coord"""
-        return np.linalg.inv(self.base.A_d.T) @ cart_xyz
+    def copy(self, **kwargs) -> 'AtomSet':
+        """A deep copy of self with some attr replaced via kwargs if needed"""
+        attr_names = ('base', 'table')
+        new = {n: kwargs.get(n, deepcopy(getattr(self, n))) for n in attr_names}
+        return self.__class__(**new)
 
-    def orthogonalise(self, fract_xyz: np.ndarray) -> np.ndarray:
+    def fractionalise(self, cart_xyz: UFloatArrayNx3) -> UFloatArrayNx3:
+        """Multiply 3xN vector by crystallographic matrix to get fract coord"""
+        return np.linalg.inv(self.base.A_d.T) @ cart_xyz  # noqa: float @ ufloat
+
+    def orthogonalise(self, fract_xyz: UFloatArrayNx3) -> UFloatArrayNx3:
         """Multiply 3xN vector by crystallographic matrix to get Cart. coord"""
         return self.base.A_d.T @ fract_xyz
 
@@ -145,47 +143,61 @@ class AtomSet(Shape):
         """Convenience method to select multiple fragments from locators
         while interpreting and extending groups if necessary"""
         logger.debug(f'Locate {locators} in {self}')
-        new = AtomSet()
+        new = AtomSet(base=self.base)
         assert len(locators) == 0 or isinstance(locators[0], Locator)
         for label, symm_op_code, at in locators:
             if label in group_registry:
                 new2 = self.locate(locators=group_registry[label])
             else:
-                new2 = self.select_atom(label_regex=label)
+                new2 = self[label]
             new2 = new2.transform(symm_op_code)
             if at:
                 new2.origin = self.locate(at).origin
             new += new2
         return new
 
-    def select_atom(self, label_regex: str) -> 'AtomSet':
-        mask = self.table.index == label_regex
-        if not any(mask):  # noqa: mask will in fact be Iterable
-            mask = self.table.index.str.match(label_regex)
-        logger.debug(f'Selected {sum(mask)} atoms with {label_regex=}')
-        return self.__class__(self.base, deepcopy(self.table[mask]))
-
     def transform(self, symm_op_code: str) -> 'AtomSet':
-        symm_op = Operation.from_code(symm_op_code)
-        fract_xyz = symm_op.transform(self.fract_xyz.T)
-        data = deepcopy(self.table)
-        data['fract_x'] = fract_xyz[:, 0]
-        data['fract_y'] = fract_xyz[:, 1]
-        data['fract_z'] = fract_xyz[:, 2]
-        if {'U11', 'U22', 'U33', 'U12', 'U13', 'U23'}.issubset(data.columns):
+        transformation = Operation.from_code(symm_op_code)
+        fract_xyz = transformation.transform(self.fract_xyz.T)
+        transformed = deepcopy(self.table)
+        transformed['x'] = fract_xyz[:, 0]
+        transformed['y'] = fract_xyz[:, 1]
+        transformed['z'] = fract_xyz[:, 2]
+        if {'U11', 'U22', 'U33', 'U12', 'U13', 'U23'}.issubset(transformed.columns):
             uij = self.fract_uij  # shape: (n_atoms, 3, 3)
-            mask = ~np.isnan(uij).all(axis=(1, 2))  # atoms with defined Uij
+            isnan = np.vectorize(lambda x: isinstance(x, float) and np.isnan(x))
+            mask = ~isnan(uij).all(axis=(1, 2))
             if np.any(mask):
                 abc_r = [self.base.a_r, self.base.b_r, self.base.c_r]
-                k = np.diag([1 / a for a in abc_r]) @ symm_op.tf @ np.diag(abc_r)
+                k = np.diag([1 / a for a in abc_r]) @ transformation.tf @ np.diag(abc_r)
                 uij_rot = k @ uij[mask] @ k.T
-                data.loc[mask, 'U11'] = uij_rot[:, 0, 0]
-                data.loc[mask, 'U22'] = uij_rot[:, 1, 1]
-                data.loc[mask, 'U33'] = uij_rot[:, 2, 2]
-                data.loc[mask, 'U12'] = uij_rot[:, 0, 1]
-                data.loc[mask, 'U13'] = uij_rot[:, 0, 2]
-                data.loc[mask, 'U23'] = uij_rot[:, 1, 2]
-        return self.__class__(self.base, data)
+                # `set_values` instead of `.loc`: float64 Uij columns may get UFloats
+                set_values(transformed, mask, 'U11', uij_rot[:, 0, 0])
+                set_values(transformed, mask, 'U22', uij_rot[:, 1, 1])
+                set_values(transformed, mask, 'U33', uij_rot[:, 2, 2])
+                set_values(transformed, mask, 'U12', uij_rot[:, 0, 1])
+                set_values(transformed, mask, 'U13', uij_rot[:, 0, 2])
+                set_values(transformed, mask, 'U23', uij_rot[:, 1, 2])
+        return self.copy(table=transformed)
+
+    @property
+    def u_cartesian(self) -> UFloatArrayNx3x3:
+        """Nx3x3 stack of displacement tensors in the Cartesian frame.
+        Atoms without full anisotropic Uij yield NaN-filled tensors."""
+        u_fract = self.fract_uij  # Nx3x3 stack of abc-normalized U_cif tensors
+        a_mat = self.base.A_d.T  # fractional to orthogonal cartesian metric
+        n_mat = np.diag([self.base.a_r, self.base.b_r, self.base.c_r])
+        u_star = (n_mat @ u_fract) @ n_mat  # eq. 4b @ S0021889802008580
+        return (a_mat @ u_star) @ a_mat.T  # eq. 3a @ S0021889802008580
+
+    @property
+    def u_equivalent(self) -> UFloatArray:
+        """Ueq = 1/3 trace(U_cart) for every atom (NaN if Uij are missing).
+        Note that mean(U11, U22, U33) of the CIF-convention tensor is equal
+        to Ueq only for orthogonal unit cells, so the trace must be taken
+        from the Cartesian tensor (Fischer & Tillmanns, 1988, eq. 1)."""
+        u_cart = self.u_cartesian
+        return (u_cart[:, 0, 0] + u_cart[:, 1, 1] + u_cart[:, 2, 2]) / 3
 
     @property
     def u_cartesian_eigenvalues(self):
@@ -193,13 +205,9 @@ class AtomSet(Shape):
         eigenvalues = np.full((len(self), 3), np.nan)
         if not set(u_columns).issubset(self.table.keys()):
             return eigenvalues
-        u_fract = self.fract_uij  # Nx3n3 stack of abc-normalized U_cif tensors
-        a_mat = self.base.A_d.T  # fractional to orthogonal cartesian metric
-        n_mat = np.diag([self.base.a_r, self.base.b_r, self.base.c_r])
-        u_star = (n_mat @ u_fract) @ n_mat  # eq. 4b @ S0021889802008580
-        u_cart = (a_mat @ u_star) @ a_mat.T  # eq. 3a @ S0021889802008580
+        u_cart = self.u_cartesian
         mask = ~self.table[u_columns].isna().any(axis=1)
-        eigenvalues[mask, :] = np.linalg.eigh(u_cart[mask, :, :])[0]
+        eigenvalues[mask, :] = np.linalg.eigh(unp.nominal_values(u_cart[mask, :, :]))[0]
         return eigenvalues
 
     @property
@@ -213,19 +221,15 @@ class AtomSet(Shape):
 
     @property
     def line(self) -> Line:
-        """A 3-vector describing line that best fits the cartesian
-        coordinates of atoms. Based on https://stackoverflow.com/q/2298390/"""
-        cart_xyz = self.cart_xyz.T
-        uu, dd, vv = np.linalg.svd(cart_xyz - self.centroid)
-        return Line(direction=vv[0], origin=self.centroid)
+        """Line that best fits the Cartesian coordinates of atoms, with
+        uncertainty of its direction propagated from atoms' coordinates"""
+        return Line.from_points(self.cart_xyz.T)
 
     @property
     def plane(self) -> Plane:
-        """A 3-vector normal to plane that best fits atoms' cartesian coords.
-        Based on https://gist.github.com/amroamroamro/1db8d69b4b65e8bc66a6"""
-        cart_xyz = self.cart_xyz.T
-        uu, dd, vv = np.linalg.svd((cart_xyz - self.centroid).T)
-        return Plane(direction=uu[:, -1], origin=self.centroid)
+        """Plane that best fits the Cartesian coordinates of atoms, with
+        uncertainty of its normal propagated from atoms' coordinates"""
+        return Plane.from_points(self.cart_xyz.T)
 
     @property
     def origin(self) -> Vector3:
@@ -236,10 +240,11 @@ class AtomSet(Shape):
         """Change origin to the new one provided in cartesian coordinates"""
         new_origin_fract = self.fractionalise(new_origin)
         delta = new_origin_fract - self.fractionalise(self.centroid)
-        self.table['fract_x'] += delta[0]
-        self.table['fract_y'] += delta[1]
-        self.table['fract_z'] += delta[2]
-        assert np.allclose(new_origin, self.centroid)
+        self.table['x'] += delta[0]
+        self.table['y'] += delta[1]
+        self.table['z'] += delta[2]
+        assert np.allclose(unp.nominal_values(new_origin),
+                           unp.nominal_values(self.centroid))
 
     def _angle(self, *others: 'Shape') -> float:
         assert all(o.kind is o.Kind.spatial for o in [self, *others])
@@ -255,23 +260,26 @@ class AtomSet(Shape):
             xy1, xy2 = self.cart_xyz.T, other.cart_xyz.T
             p = np.add.outer(np.sum(xy1**2, axis=1), np.sum(xy2**2, axis=1))
             n = np.dot(xy1, xy2.T)
-            return np.min(np.sqrt(p - 2 * n))
+            return min(np.ravel(unp.sqrt(p - 2 * n)), key=nominal)
         elif other.kind is self.Kind.planar:
             deltas = self.cart_xyz.T - other.origin
-            return min(np.abs(np.dot(deltas, other.direction)))
+            return min((uabs(d) for d in np.dot(deltas, other.direction)), key=nominal)
         else:  # if other.kind is self.Kind.axial:
             deltas = self.cart_xyz.T - other.origin
-            norms = norm(deltas, axis=1)
-            along = np.abs(np.dot(deltas, other.direction))
-            return min(norms ** 2 - along ** 2)
+            return min((norm(ucross(delta, other.direction))
+                        for delta in deltas), key=nominal)
 
     def dihedral(self, *others: 'AtomSet') -> float:
+        """Torsion angle in degrees in (-180, 180], IUPAC sign convention.
+        Computed as ``atan2(|b2| b1.(b2 x b3), (b1 x b2).(b2 x b3))``, which
+        keeps the sign and value well-defined near 0 and 180 degrees,
+        where the former arccos-based formula was numerically unstable."""
         assert all(o.kind is o.Kind.spatial for o in [self, *others])
         combined = sum(others, self)
         xyz = combined.cart_xyz.T
         assert len(combined) == 4, 'Input AtomSet must contain exactly 4 atoms'
-        plane1_dir = np.cross(xyz[0] - xyz[1], xyz[2] - xyz[1])
-        plane2_dir = np.cross(xyz[-3] - xyz[-2], xyz[-1] - xyz[-2])
-        twist_dir = np.cross(plane1_dir, plane2_dir)
-        sign = +1 if are_synparallel(twist_dir, xyz[2] - xyz[1]) else -1
-        return sign * degrees_between(plane1_dir, plane2_dir, normalize=False)
+        b1, b2, b3 = xyz[1] - xyz[0], xyz[2] - xyz[1], xyz[3] - xyz[2]
+        n1, n2 = ucross(b1, b2), ucross(b2, b3)
+        y = norm(b2) * sum(b1 * n2)
+        x = sum(n1 * n2)
+        return uatan2(y, x) * (180 / np.pi)

@@ -22,6 +22,7 @@ import yaml
 from picometer.atom import group_registry, AtomSet, Locator
 from picometer.models import ModelState, ModelStates
 from picometer.shapes import ExplicitShape
+from picometer.utility import set_values
 
 logger = logging.getLogger(__name__)
 
@@ -170,7 +171,7 @@ class BaseInstructionHandler(metaclass=BaseInstructionHandlerType):
 
     def clear_selection(self):
         self.processor.selection = []
-        logger.info('Cleared selection')
+        logger.debug('Cleared selection')
 
     def clear_selection_after_use(self) -> None:
         if self.processor.settings.get('clear_selection_after_use'):
@@ -188,6 +189,16 @@ class SerialInstructionHandler(BaseInstructionHandler):
     def handle_one(self, instruction: Instruction, ms_key: str, ms: ModelState) -> None:
         """Abstract function to handle a process a single model state"""
 
+    def _write_shape(self, ms_key: str, label: str, shape: ExplicitShape) -> None:
+        """If `auto_write_shapes`, write Cartesian origin & direction to table"""
+        if not self.processor.settings['auto_write_shapes']:
+            return
+        et = self.processor.evaluation_table
+        for vector_name in ['origin', 'direction']:
+            vector = getattr(shape, vector_name)
+            for axis, value in zip('xyz', vector):
+                set_values(et, ms_key, f'{label}_{vector_name}_{axis}', value)
+
     def _collect_shapes(self, ms: ModelState) -> list[ExplicitShape]:
         shapes = []
         for locator in self.processor.selection:
@@ -203,19 +214,30 @@ class SerialInstructionHandler(BaseInstructionHandler):
 
 class LoadInstructionHandler(BaseInstructionHandler):
     name = 'load'
-    kwargs = dict(path=str, block=str)
+    kwargs = dict(cif=str, cov=str, block=str)
 
     def handle(self, instruction: Instruction) -> None:
-        cif_path = instruction.kwargs['path']
+        cif_path = instruction.kwargs['cif']
+        cov_path = instruction.kwargs['cov']
         block_name = instruction.kwargs['block']
-        if Path(cif_path).is_file():
-            self._load_model_state(cif_path, block_name)
+        if Path(cif_path).is_file() and (cov_path is None or Path(cov_path).is_file()):
+            self._load_model_state(cif_path, cov_path, block_name)
         else:
-            for cif_path in sorted(glob(cif_path)):
-                self._load_model_state(cif_path, block_name)
+            cif_paths = sorted(glob(cif_path))
+            cov_paths = sorted(glob(cov_path)) if cov_path else [None] * len(cif_paths)
+            if not cif_paths:
+                logger.warning(f'No files match cif {cif_path!r}, nothing loaded')
+            elif not cov_paths:
+                logger.warning(f'No files match cov {cov_path!r}, nothing loaded')
+            for cif, cov in zip(cif_paths, cov_paths):
+                self._load_model_state(cif, cov, block_name)
 
-    def _load_model_state(self, cif_path, block_name):
-        atoms = AtomSet.from_cif(cif_path=cif_path, block_name=block_name)
+    def _load_model_state(self, cif_path, cov_path, block_name) -> None:
+        atoms = AtomSet.from_paths(
+            cif_path, cov_path, block_name,
+            uncertainties_force=self.processor.settings['uncertainties_force'],
+            uncertainties_allow=self.processor.settings['uncertainties_allow'],
+        )
         label = cif_path + (':' + block_name if block_name else '')
         self.processor.model_states[label] = ModelState(atoms=atoms)
         logger.info(f'Loaded model state {label}')
@@ -224,9 +246,9 @@ class LoadInstructionHandler(BaseInstructionHandler):
             if 'U11' in atoms.table.columns:
                 if 'Uiso' not in atoms.table.columns:
                     atoms.table['Uiso'] = pd.NA
-                u_equiv = atoms.table[['U11', 'U22', 'U33']].mean(axis=1)
+                u_equiv = pd.Series(atoms.u_equivalent, index=atoms.table.index)
                 mask = atoms.table['Uiso'].isna()
-                atoms.table.loc[mask, 'Uiso'] = u_equiv[mask]
+                set_values(atoms.table, mask, 'Uiso', u_equiv[mask])
 
         if self.processor.settings['complete_umatrix_from_uiso']:
             u_columns = ['U11', 'U12', 'U13', 'U22', 'U23', 'U33']
@@ -243,18 +265,18 @@ class LoadInstructionHandler(BaseInstructionHandler):
                 u_cif = n_inv @ u_star @ n_inv.T
                 for atom_label in atoms.table.index[mask1 & mask2]:
                     u_atom = atoms.table.at[atom_label, 'Uiso'] * u_cif
-                    atoms.table.loc[atom_label, u_columns] = u_atom[np.triu_indices(3)]
+                    set_values(atoms.table, atom_label, u_columns, u_atom[np.triu_indices(3)])
 
         if not self.processor.settings['auto_write_unit_cell']:
             return
         et = self.processor.evaluation_table
-        et.loc[label, 'unit_cell_a'] = atoms.base.a_d
-        et.loc[label, 'unit_cell_b'] = atoms.base.b_d
-        et.loc[label, 'unit_cell_c'] = atoms.base.c_d
-        et.loc[label, 'unit_cell_al'] = rad2deg(atoms.base.al_d)
-        et.loc[label, 'unit_cell_be'] = rad2deg(atoms.base.be_d)
-        et.loc[label, 'unit_cell_ga'] = rad2deg(atoms.base.ga_d)
-        et.loc[label, 'unit_cell_v'] = atoms.base.v_d
+        set_values(et, label, 'unit_cell_a', atoms.base.a_d)
+        set_values(et, label, 'unit_cell_b', atoms.base.b_d)
+        set_values(et, label, 'unit_cell_c', atoms.base.c_d)
+        set_values(et, label, 'unit_cell_al', rad2deg(atoms.base.al_d))
+        set_values(et, label, 'unit_cell_be', rad2deg(atoms.base.be_d))
+        set_values(et, label, 'unit_cell_ga', rad2deg(atoms.base.ga_d))
+        set_values(et, label, 'unit_cell_v', atoms.base.v_d)
 
 
 class SelectInstructionHandler(BaseInstructionHandler):
@@ -265,7 +287,7 @@ class SelectInstructionHandler(BaseInstructionHandler):
         loc = Locator.from_dict(instruction.kwargs)
         if loc:
             self.processor.selection.append(loc)
-            logger.info(f'Added {loc} to current selection')
+            logger.debug(f'Added {loc} to current selection')
         else:
             self.clear_selection()
 
@@ -279,7 +301,7 @@ class RecenterInstructionHandler(BaseInstructionHandler):
         new_locators = [Locator.from_dict(dict(loc._asdict(), at=new_center))
                         for loc in self.processor.selection]
         self.processor.selection = new_locators
-        logger.info(f'Recentered selection, current: {self.processor.selection}')
+        logger.debug(f'Recentered selection, current: {self.processor.selection}')
 
 
 class GroupInstructionHandler(BaseInstructionHandler):
@@ -290,7 +312,7 @@ class GroupInstructionHandler(BaseInstructionHandler):
         group = deepcopy(self.processor.selection)
         label = instruction.kwargs['label']
         group_registry[label] = group
-        logger.info(f'Defined new group {label} from selection {group}')
+        logger.debug(f'Defined new group {label} from selection {group}')
         self.clear_selection_after_use()
 
 
@@ -302,12 +324,12 @@ class CentroidInstructionHandler(SerialInstructionHandler):
         label = instruction.kwargs['label']
         focus = ms.nodes.locate(self.processor.selection)
         c_fract = focus.fractionalise(focus.centroid)
-        c_atoms = {'label': [label], 'fract_x': [c_fract[0]],
-                   'fract_y': [c_fract[1]], 'fract_z': [c_fract[2]], }
-        atoms = pd.DataFrame.from_records(c_atoms).set_index('label')
+        c_atoms = {'label': [label], 'x': [c_fract[0]],
+                   'y': [c_fract[1]], 'z': [c_fract[2]], }
+        atoms = pd.DataFrame(c_atoms).set_index('label')  # from_records(dict) deprecated in pandas 3
         centroid = AtomSet(focus.base, atoms)
         ms.centroids += centroid
-        logger.info(f'Defined centroid {label}: {centroid} for model state {ms_key}')
+        logger.debug(f'Defined centroid {label}: {centroid} for model state {ms_key}')
 
 
 class LineInstructionHandler(SerialInstructionHandler):
@@ -319,7 +341,8 @@ class LineInstructionHandler(SerialInstructionHandler):
         focus = ms.nodes.locate(self.processor.selection)
         line = focus.line
         ms.shapes[label] = line
-        logger.info(f'Defined line {label}: {line} for model state {ms_key}')
+        self._write_shape(ms_key, label, line)
+        logger.debug(f'Defined line {label}: {line} for model state {ms_key}')
 
 
 class PlaneInstructionsHandler(SerialInstructionHandler):
@@ -331,7 +354,8 @@ class PlaneInstructionsHandler(SerialInstructionHandler):
         focus = ms.nodes.locate(self.processor.selection)
         plane = focus.plane
         ms.shapes[label] = plane
-        logger.info(f'Defined plane {label}: {plane} for model state {ms_key}')
+        self._write_shape(ms_key, label, plane)
+        logger.debug(f'Defined plane {label}: {plane} for model state {ms_key}')
 
 
 class CoordinatesInstructionHandler(SerialInstructionHandler):
@@ -341,10 +365,10 @@ class CoordinatesInstructionHandler(SerialInstructionHandler):
     def handle_one(self, instruction: Instruction, ms_key: str, ms: ModelState) -> None:
         focus = ms.nodes.locate(self.processor.selection)
         for label, coords in focus.table.iterrows():
-            self.processor.evaluation_table.loc[ms_key, label + '_x'] = coords.fract_x
-            self.processor.evaluation_table.loc[ms_key, label + '_y'] = coords.fract_y
-            self.processor.evaluation_table.loc[ms_key, label + '_z'] = coords.fract_z
-        logger.info(f'Noted coordinates for current selection in model state {ms_key}')
+            set_values(self.processor.evaluation_table, ms_key, label + '_x', coords.x)
+            set_values(self.processor.evaluation_table, ms_key, label + '_y', coords.y)
+            set_values(self.processor.evaluation_table, ms_key, label + '_z', coords.z)
+        logger.debug(f'Noted coordinates for current selection in model state {ms_key}')
 
 
 class DisplacementInstructionHandler(SerialInstructionHandler):
@@ -359,13 +383,13 @@ class DisplacementInstructionHandler(SerialInstructionHandler):
                 label_ = label + '_' + suffix
                 value = getattr(displacements, suffix, None)
                 if value is not None:
-                    self.processor.evaluation_table.loc[ms_key, label_] = value
+                    set_values(self.processor.evaluation_table, ms_key, label_, value)
         if self.processor.settings['displacement_get_cartesian_eigenvalues']:
             for label, es in zip(focus.table.index, focus.u_cartesian_eigenvalues):
                 for e, suffix in zip(es, ['Uce1', 'Uce2', 'Uce3']):
                     label_ = label + '_' + suffix
-                    self.processor.evaluation_table.loc[ms_key, label_] = e
-        logger.info(f'Noted displacement for current selection in model state {ms_key}')
+                    set_values(self.processor.evaluation_table, ms_key, label_, e)
+        logger.debug(f'Noted displacement for current selection in model state {ms_key}')
 
 
 class DistanceInstructionHandler(SerialInstructionHandler):
@@ -377,8 +401,8 @@ class DistanceInstructionHandler(SerialInstructionHandler):
         shapes = self._collect_shapes(ms)
         assert len(shapes) == 2
         distance = shapes[0].distance(shapes[1])
-        self.processor.evaluation_table.loc[ms_key, label] = distance
-        logger.info(f'Evaluated distance {label}: {distance} for model state {ms_key}')
+        set_values(self.processor.evaluation_table, ms_key, label, distance)
+        logger.debug(f'Evaluated distance {label}: {distance} for model state {ms_key}')
 
 
 class AngleInstructionHandler(SerialInstructionHandler):
@@ -390,8 +414,8 @@ class AngleInstructionHandler(SerialInstructionHandler):
         shapes = self._collect_shapes(ms)
         assert len(shapes)
         angle = shapes[0].angle(*shapes[1:])
-        self.processor.evaluation_table.loc[ms_key, label] = angle
-        logger.info(f'Evaluated angle {label}: {angle} for model state {ms_key}')
+        set_values(self.processor.evaluation_table, ms_key, label, angle)
+        logger.debug(f'Evaluated angle {label}: {angle} for model state {ms_key}')
 
 
 class DihedralInstructionHandler(SerialInstructionHandler):
@@ -403,8 +427,8 @@ class DihedralInstructionHandler(SerialInstructionHandler):
         shapes = self._collect_shapes(ms)
         assert len(shapes) == 4 and all(s.kind is s.Kind.spatial for s in shapes)
         dihedral = shapes[0].dihedral(*shapes[1:])  # noqa: shapes: list[AtomSet]
-        self.processor.evaluation_table.loc[ms_key, label] = dihedral
-        logger.info(f'Evaluated dihedral {label}: {dihedral} for model state {ms_key}')
+        set_values(self.processor.evaluation_table, ms_key, label, dihedral)
+        logger.debug(f'Evaluated dihedral {label}: {dihedral} for model state {ms_key}')
 
 
 class ReadInstructionHandler(BaseInstructionHandler):
@@ -449,7 +473,7 @@ class ClearInstructionHandler(BaseInstructionHandler):
 
     def handle(self, instruction: Instruction) -> None:
         self.processor.__init__()
-        logger.info('Reinitialized processor')
+        logger.debug('Reinitialized processor')
 
 
 class SetInstructionHandler(BaseInstructionHandler):

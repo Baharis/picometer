@@ -10,8 +10,7 @@ on:
     branches: [ "master", "development" ]
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   setup:
@@ -64,7 +63,7 @@ jobs:
       uses: snok/install-poetry@v1
 
     - name: Install package
-      run: poetry install --with dev
+      run: poetry install --with dev,docs
 
     - name: Lint with flake8
       run: |
@@ -98,6 +97,11 @@ jobs:
 
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
+    # Write access to tag/push the release commit, id-token for PyPI trusted publishing
+    permissions:
+      contents: write
+      id-token: write
+
     # Set up operating system
     runs-on: ubuntu-latest
 
@@ -107,9 +111,6 @@ jobs:
       uses: actions/setup-python@v5
       with:
         python-version: "3.10"
-
-    - name: Downgrade pip to version before 24.1
-      run: pip install "pip<24.1" --force-reinstall  # Rm when hikari 0.2.4 is out
 
     - name: Check-out repository
       uses: actions/checkout@v6
@@ -130,6 +131,7 @@ jobs:
         attestations: false
 
     - name: Test install from TestPyPI
+      if: steps.release.outputs.released == 'true'
       run: |
           pip install \
           --index-url https://test.pypi.org/simple/ \
@@ -147,3 +149,7 @@ jobs:
       if: steps.release.outputs.released == 'true'
       with:
         github_token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: GitHub release and Zenodo archival success message
+      if: steps.release.outputs.released == 'true'
+      run: echo "GitHub Release published. Zenodo will archive it through its repository webhook."
