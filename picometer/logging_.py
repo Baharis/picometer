@@ -1,6 +1,6 @@
 from pathlib import Path
 import logging
-from typing import Any, Callable, Union
+from typing import Any, Callable, Optional, TextIO, Union
 
 
 formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -26,6 +26,59 @@ def add_file_handler(path: Union[str, Path]) -> logging.FileHandler:
     file_handler.setFormatter(formatter)
     logger.addHandler(file_handler)
     return file_handler
+
+
+VERBOSITY_LEVELS: dict[int, tuple[int, int]] = {
+    0: (logging.WARNING, logging.WARNING),
+    1: (logging.INFO, logging.WARNING),
+    2: (logging.DEBUG, logging.INFO),
+    3: (logging.DEBUG, logging.DEBUG),
+}
+
+
+class TerminalFormatter(logging.Formatter):
+    """Bare messages for terminal; prefix level if warning, name if external"""
+    def format(self, record: logging.LogRecord) -> str:
+        message = super().format(record)
+        if not record.name.startswith('picometer'):
+            message = f'({record.name}) {message}'
+        if record.levelno >= logging.WARNING:
+            message = f'{record.levelname}: {message}'
+        return message
+
+
+class VerbosityFilter(logging.Filter):
+    """Pass records above separate thresholds for picometer and other libraries"""
+    def __init__(self, picometer_level: int, other_level: int) -> None:
+        super().__init__()
+        self.picometer_level = picometer_level
+        self.other_level = other_level
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        is_picometer = record.name.startswith('picometer')
+        level = self.picometer_level if is_picometer else self.other_level
+        return record.levelno >= level
+
+
+def add_stream_handler(
+        verbosity: int = 0,
+        stream: Optional[TextIO] = None,
+) -> logging.StreamHandler:
+    """
+    If used as program, print log to `stream` (default: stderr) via root logger.
+    Verbosity 0 prints warnings and errors only, 1 adds picometer INFO
+    (progress), 2 adds picometer DEBUG and INFO of other libraries,
+    3 or more prints DEBUG of all libraries.
+    """
+    picometer_level, other_level = VERBOSITY_LEVELS[min(max(verbosity, 0), 3)]
+    stream_handler = logging.StreamHandler(stream)
+    stream_handler.setLevel(logging.DEBUG)
+    stream_handler.setFormatter(TerminalFormatter())
+    stream_handler.addFilter(VerbosityFilter(picometer_level, other_level))
+    root_logger = logging.getLogger()
+    root_logger.setLevel(min(picometer_level, other_level))
+    root_logger.addHandler(stream_handler)
+    return stream_handler
 
 
 class LogEventHandler(logging.Handler):

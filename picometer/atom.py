@@ -56,7 +56,7 @@ class AtomSet(Shape):
                  ) -> None:
         self.base = base
         self.table = table
-        logger.debug(f'Created AtomSet with {base!r} and {len(self)}-elements')
+        logger.debug(f'Created AtomSet with {base!r} and {len(self)} elements')
 
     def __len__(self) -> int:
         return len(self.table) if self.table is not None else 0

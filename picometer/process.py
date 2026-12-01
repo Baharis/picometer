@@ -28,20 +28,26 @@ class Processor:
         self.settings = Settings.from_yaml()
         if settings:
             self.settings.update(settings)
-        logger.info(f'Initialized processor {self}')
+        logger.debug(f'Initialized processor {self}')
 
     def process(self, instruction: Instruction) -> None:
         """Process one instruction by handling it by dedicated `InstructionHandle`"""
         handler = instruction.handler(self)
         handler.handle(instruction)
         self.history.append(instruction)
-        logger.info(f'{self} processed {instruction}')
+        logger.debug(f'{self} processed {instruction}')
 
 
 def process(routine: Routine) -> Processor:
     """Shorthand function to process a full `Routine` of `Instruction`s"""
-    logger.info(f'Bulk-processing {routine}')
+    logger.debug(f'Bulk-processing {routine}')
     processor = Processor()
-    for instruction in routine:
-        processor.process(instruction)
+    n = len(routine)
+    for i, instruction in enumerate(routine, start=1):
+        logger.info(f'[{i}/{n}] {instruction.as_dict()}')
+        try:
+            processor.process(instruction)
+        except Exception:
+            logger.error(f'Failed to process instruction [{i}/{n}] {instruction.as_dict()}')
+            raise
     return processor

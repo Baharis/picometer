@@ -171,7 +171,7 @@ class BaseInstructionHandler(metaclass=BaseInstructionHandlerType):
 
     def clear_selection(self):
         self.processor.selection = []
-        logger.info('Cleared selection')
+        logger.debug('Cleared selection')
 
     def clear_selection_after_use(self) -> None:
         if self.processor.settings.get('clear_selection_after_use'):
@@ -225,6 +225,10 @@ class LoadInstructionHandler(BaseInstructionHandler):
         else:
             cif_paths = sorted(glob(cif_path))
             cov_paths = sorted(glob(cov_path)) if cov_path else [None] * len(cif_paths)
+            if not cif_paths:
+                logger.warning(f'No files match cif {cif_path!r}, nothing loaded')
+            elif not cov_paths:
+                logger.warning(f'No files match cov {cov_path!r}, nothing loaded')
             for cif, cov in zip(cif_paths, cov_paths):
                 self._load_model_state(cif, cov, block_name)
 
@@ -283,7 +287,7 @@ class SelectInstructionHandler(BaseInstructionHandler):
         loc = Locator.from_dict(instruction.kwargs)
         if loc:
             self.processor.selection.append(loc)
-            logger.info(f'Added {loc} to current selection')
+            logger.debug(f'Added {loc} to current selection')
         else:
             self.clear_selection()
 
@@ -297,7 +301,7 @@ class RecenterInstructionHandler(BaseInstructionHandler):
         new_locators = [Locator.from_dict(dict(loc._asdict(), at=new_center))
                         for loc in self.processor.selection]
         self.processor.selection = new_locators
-        logger.info(f'Recentered selection, current: {self.processor.selection}')
+        logger.debug(f'Recentered selection, current: {self.processor.selection}')
 
 
 class GroupInstructionHandler(BaseInstructionHandler):
@@ -308,7 +312,7 @@ class GroupInstructionHandler(BaseInstructionHandler):
         group = deepcopy(self.processor.selection)
         label = instruction.kwargs['label']
         group_registry[label] = group
-        logger.info(f'Defined new group {label} from selection {group}')
+        logger.debug(f'Defined new group {label} from selection {group}')
         self.clear_selection_after_use()
 
 
@@ -325,7 +329,7 @@ class CentroidInstructionHandler(SerialInstructionHandler):
         atoms = pd.DataFrame(c_atoms).set_index('label')  # from_records(dict) deprecated in pandas 3
         centroid = AtomSet(focus.base, atoms)
         ms.centroids += centroid
-        logger.info(f'Defined centroid {label}: {centroid} for model state {ms_key}')
+        logger.debug(f'Defined centroid {label}: {centroid} for model state {ms_key}')
 
 
 class LineInstructionHandler(SerialInstructionHandler):
@@ -338,7 +342,7 @@ class LineInstructionHandler(SerialInstructionHandler):
         line = focus.line
         ms.shapes[label] = line
         self._write_shape(ms_key, label, line)
-        logger.info(f'Defined line {label}: {line} for model state {ms_key}')
+        logger.debug(f'Defined line {label}: {line} for model state {ms_key}')
 
 
 class PlaneInstructionsHandler(SerialInstructionHandler):
@@ -351,7 +355,7 @@ class PlaneInstructionsHandler(SerialInstructionHandler):
         plane = focus.plane
         ms.shapes[label] = plane
         self._write_shape(ms_key, label, plane)
-        logger.info(f'Defined plane {label}: {plane} for model state {ms_key}')
+        logger.debug(f'Defined plane {label}: {plane} for model state {ms_key}')
 
 
 class CoordinatesInstructionHandler(SerialInstructionHandler):
@@ -364,7 +368,7 @@ class CoordinatesInstructionHandler(SerialInstructionHandler):
             set_values(self.processor.evaluation_table, ms_key, label + '_x', coords.x)
             set_values(self.processor.evaluation_table, ms_key, label + '_y', coords.y)
             set_values(self.processor.evaluation_table, ms_key, label + '_z', coords.z)
-        logger.info(f'Noted coordinates for current selection in model state {ms_key}')
+        logger.debug(f'Noted coordinates for current selection in model state {ms_key}')
 
 
 class DisplacementInstructionHandler(SerialInstructionHandler):
@@ -385,7 +389,7 @@ class DisplacementInstructionHandler(SerialInstructionHandler):
                 for e, suffix in zip(es, ['Uce1', 'Uce2', 'Uce3']):
                     label_ = label + '_' + suffix
                     set_values(self.processor.evaluation_table, ms_key, label_, e)
-        logger.info(f'Noted displacement for current selection in model state {ms_key}')
+        logger.debug(f'Noted displacement for current selection in model state {ms_key}')
 
 
 class DistanceInstructionHandler(SerialInstructionHandler):
@@ -398,7 +402,7 @@ class DistanceInstructionHandler(SerialInstructionHandler):
         assert len(shapes) == 2
         distance = shapes[0].distance(shapes[1])
         set_values(self.processor.evaluation_table, ms_key, label, distance)
-        logger.info(f'Evaluated distance {label}: {distance} for model state {ms_key}')
+        logger.debug(f'Evaluated distance {label}: {distance} for model state {ms_key}')
 
 
 class AngleInstructionHandler(SerialInstructionHandler):
@@ -411,7 +415,7 @@ class AngleInstructionHandler(SerialInstructionHandler):
         assert len(shapes)
         angle = shapes[0].angle(*shapes[1:])
         set_values(self.processor.evaluation_table, ms_key, label, angle)
-        logger.info(f'Evaluated angle {label}: {angle} for model state {ms_key}')
+        logger.debug(f'Evaluated angle {label}: {angle} for model state {ms_key}')
 
 
 class DihedralInstructionHandler(SerialInstructionHandler):
@@ -424,7 +428,7 @@ class DihedralInstructionHandler(SerialInstructionHandler):
         assert len(shapes) == 4 and all(s.kind is s.Kind.spatial for s in shapes)
         dihedral = shapes[0].dihedral(*shapes[1:])  # noqa: shapes: list[AtomSet]
         set_values(self.processor.evaluation_table, ms_key, label, dihedral)
-        logger.info(f'Evaluated dihedral {label}: {dihedral} for model state {ms_key}')
+        logger.debug(f'Evaluated dihedral {label}: {dihedral} for model state {ms_key}')
 
 
 class ReadInstructionHandler(BaseInstructionHandler):
@@ -469,7 +473,7 @@ class ClearInstructionHandler(BaseInstructionHandler):
 
     def handle(self, instruction: Instruction) -> None:
         self.processor.__init__()
-        logger.info('Reinitialized processor')
+        logger.debug('Reinitialized processor')
 
 
 class SetInstructionHandler(BaseInstructionHandler):
