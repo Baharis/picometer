@@ -12,7 +12,7 @@ import uncertainties.unumpy as unp
 
 from picometer.loader import StructuralDataLoader
 from picometer.shapes import degrees_between, Line, Plane, Shape, Vector3
-from picometer.utility import norm, set_values, uatan2
+from picometer.utility import nominal, norm, set_values, uabs, uatan2
 
 
 UFloatArray = npt.NDArray[np.object_]
@@ -206,17 +206,15 @@ class AtomSet(Shape):
 
     @property
     def line(self) -> Line:
-        """A 3-vector describing line that best fits the cartesian
-        coordinates of atoms. Based on https://stackoverflow.com/q/2298390/"""
-        uu, dd, vv = np.linalg.svd(unp.nominal_values(self.cart_xyz.T - self.centroid))
-        return Line(direction=vv[0], origin=self.centroid)
+        """Line that best fits the Cartesian coordinates of atoms, with
+        uncertainty of its direction propagated from atoms' coordinates"""
+        return Line.from_points(self.cart_xyz.T)
 
     @property
     def plane(self) -> Plane:
-        """A 3-vector normal to plane that best fits atoms' cartesian coords.
-        Based on https://gist.github.com/amroamroamro/1db8d69b4b65e8bc66a6"""
-        uu, dd, vv = np.linalg.svd(unp.nominal_values((self.cart_xyz.T - self.centroid).T))  # TODO
-        return Plane(direction=uu[:, -1], origin=self.centroid)
+        """Plane that best fits the Cartesian coordinates of atoms, with
+        uncertainty of its normal propagated from atoms' coordinates"""
+        return Plane.from_points(self.cart_xyz.T)
 
     @property
     def origin(self) -> Vector3:
@@ -247,13 +245,14 @@ class AtomSet(Shape):
             xy1, xy2 = self.cart_xyz.T, other.cart_xyz.T
             p = np.add.outer(np.sum(xy1**2, axis=1), np.sum(xy2**2, axis=1))
             n = np.dot(xy1, xy2.T)
-            return np.min(unp.sqrt(p - 2 * n))
+            return min(np.ravel(unp.sqrt(p - 2 * n)), key=nominal)
         elif other.kind is self.Kind.planar:
             deltas = self.cart_xyz.T - other.origin
-            return min(np.abs(np.dot(deltas, other.direction)))
+            return min((uabs(d) for d in np.dot(deltas, other.direction)), key=nominal)
         else:  # if other.kind is self.Kind.axial:
             deltas = self.cart_xyz.T - other.origin
-            return min(norm(np.cross(delta, other.direction)) for delta in deltas)
+            return min((norm(np.cross(delta, other.direction))
+                        for delta in deltas), key=nominal)
 
     def dihedral(self, *others: 'AtomSet') -> float:
         """Torsion angle in degrees in (-180, 180], IUPAC sign convention.

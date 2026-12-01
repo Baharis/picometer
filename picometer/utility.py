@@ -10,7 +10,7 @@ import uncertainties.umath  # noqa: F401, makes `uc.umath` available
 AnyPath = Union[str, bytes, os.PathLike]
 
 
-def _contains_ufloat(values: Any) -> bool:
+def contains_ufloat(values: Any) -> bool:
     """True if `values` is a UFloat or any container holding at least one."""
     if isinstance(values, uc.UFloat):
         return True
@@ -34,7 +34,7 @@ def set_values(df: pd.DataFrame, index: Any, columns: Any, values: Any) -> None:
     array) back into floats, which pandas 3 also refuses to put
     into float64 columns as long as they are object-typed."""
     cols = [columns] if isinstance(columns, str) else list(columns)
-    if _contains_ufloat(values):
+    if contains_ufloat(values):
         for col in cols:
             if col not in df.columns:
                 df[col] = pd.Series(np.nan, index=df.index, dtype=object)
@@ -46,6 +46,17 @@ def set_values(df: pd.DataFrame, index: Any, columns: Any, values: Any) -> None:
         except (TypeError, ValueError):  # e.g. holds pd.NA; let pandas decide
             pass
     df.loc[index, columns] = values
+
+
+def nominal(value: Any) -> float:
+    """Nominal value of a UFloat, or the value itself if it is a plain float.
+    Use it for comparisons: comparing UFloats is deprecated in uncertainties."""
+    return getattr(value, 'nominal_value', value)
+
+
+def uabs(value: Any) -> Any:
+    """`abs` for floats and UFloats (whose `__abs__` is deprecated)."""
+    return -value if nominal(value) < 0 else value
 
 
 def norm(values: np.ndarray) -> uc.UFloat:

@@ -18,6 +18,7 @@ class SettingsError(KeyError):
 class DefaultSettings:
     """Store default values of all settings. Use `AnyValue` if no default."""
     auto_write_unit_cell: bool = True
+    auto_write_shapes: bool = False
     clear_selection_after_use: bool = True
     displacement_get_cartesian_eigenvalues: bool = False
     complete_uiso_from_umatrix: bool = False
