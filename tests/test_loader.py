@@ -10,9 +10,11 @@ import uncertainties as uc
 from picometer.atom import AtomSet
 from picometer.instructions import Routine
 from picometer.loader import (CovarianceFormatError, StructuralDataLoader,
-                              matrix_triu2symm, read_olex2_covariance)
+                              matrix_triu2symm, read_olex2_covariance,
+                              read_shelxl_covariance)
 from picometer.process import process
 from picometer.settings import Settings
+from picometer.utility import norm
 
 
 def write_olex2_vcov(path: Path, labels: list[str], matrix: np.ndarray) -> None:
@@ -96,6 +98,77 @@ class TestReadOlex2Covariance(unittest.TestCase):
             path.write_bytes(text)
             with self.assertRaises(CovarianceFormatError):
                 read_olex2_covariance(path, BaseFrame())
+
+
+class TestReadShelxlCovariance(unittest.TestCase):
+    """SHELXL sucrose refinement (`MORE -1`): 161 refined parameters, i.e. the
+    overall scale, 8 hydroxyl torsions, and x, y, z of 23 non-H atoms, plus
+    Uij of 12 anisotropic and Uiso (labelled U11) of 11 isotropic atoms."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.mat_path = get_test_path('sucrose_shelxl.mat')
+        cls.cif_path = get_test_path('sucrose_shelxl.cif')
+        cls.cov = read_shelxl_covariance(Path(cls.mat_path), BaseFrame())
+
+    def test_parameters_are_mapped(self) -> None:
+        self.assertEqual(self.cov.shape, (152, 152))
+        self.assertEqual(self.cov.index[0], ('O001', 'x'))
+        self.assertEqual(self.cov.index[3], ('O001', 'U11'))
+        self.assertEqual(self.cov.index[-1], ('C00N', 'Uiso'))
+        self.assertTrue(self.cov.index.equals(self.cov.columns))
+        params = self.cov.index.get_level_values('param')
+        self.assertEqual(set(params), {'x', 'y', 'z', 'Uiso', 'U11', 'U22',
+                                       'U33', 'U12', 'U13', 'U23'})
+        self.assertEqual(sum(params == 'Uiso'), 11)
+        self.assertEqual(sum(params == 'U11'), 12)
+
+    def test_covariance_from_esds_and_correlations(self) -> None:
+        su = np.sqrt(np.diag(self.cov.to_numpy()))
+        self.assertAlmostEqual(su[0], 0.00026)  # O001 x
+        self.assertAlmostEqual(su[-1], 0.00071)  # C00N Uiso
+        corr_x_y = self.cov.iat[0, 1] / (su[0] * su[1])
+        self.assertAlmostEqual(corr_x_y, -0.02402)  # element 163 of the file
+        self.assertGreater(np.linalg.eigvalsh(self.cov.to_numpy())[0], 0)
+
+    def test_other_format_raises(self) -> None:
+        for path in (get_test_path('sucrose.npy'), self.cif_path):
+            with self.assertRaises(CovarianceFormatError):
+                read_shelxl_covariance(Path(path), BaseFrame())
+
+    def test_load_cov_picks_reader(self) -> None:
+        loader = StructuralDataLoader()
+        loader.load_cif(self.cif_path)
+        loader.load_cov(self.mat_path)
+        self.assertEqual(loader.cov.shape, (152, 152))
+
+    def test_uiso_is_correlated(self) -> None:
+        atoms = AtomSet.from_paths(self.cif_path, self.mat_path).table
+        u_iso, x = atoms.at['O002', 'Uiso'], atoms.at['O002', 'x']
+        self.assertAlmostEqual(u_iso.nominal_value, 0.0232)  # 0.0232(5) in CIF
+        self.assertAlmostEqual(u_iso.std_dev, 0.00045)
+        self.assertAlmostEqual(uc.correlation_matrix([u_iso, x])[0, 1], -0.00368)
+
+    def test_bond_su_match_shelxl(self) -> None:
+        """Every non-H bond su written by SHELXL to the CIF is reproduced
+        to its last digit, which fails if correlations are ignored."""
+        with self.assertNoLogs('picometer.loader', 'WARNING'):
+            atoms = AtomSet.from_paths(self.cif_path, self.mat_path)
+        loader = StructuralDataLoader()
+        loader.load_cif(self.cif_path)
+        cif = loader.cif
+        bonds = zip(cif['_geom_bond_atom_site_label_1'], cif['_geom_bond_atom_site_label_2'],
+                    cif['_geom_bond_distance'], cif['_geom_bond_site_symmetry_2'])
+        checked = 0
+        for label1, label2, distance, symmetry in bonds:
+            if '(' not in distance or symmetry != '.':
+                continue
+            xyz1, xyz2 = atoms[label1].cart_xyz[:, 0], atoms[label2].cart_xyz[:, 0]
+            su = norm(xyz2 - xyz1).std_dev
+            expected = uc.ufloat_fromstr(distance)
+            self.assertAlmostEqual(su, expected.std_dev, delta=0.5e-3, msg=f'{label1}-{label2}')
+            checked += 1
+        self.assertEqual(checked, 24)
 
 
 class TestCorrelatedAtoms(unittest.TestCase):

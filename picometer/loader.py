@@ -13,6 +13,7 @@ program, write such a function and register it in `COVARIANCE_READERS`.
 
 import logging
 from pathlib import Path
+import re
 from typing import Any, Callable, Iterable, Optional
 
 from hikari.dataframes import BaseFrame, CifBlock, CifFrame
@@ -30,6 +31,7 @@ CovarianceReader = Callable[[Path, BaseFrame], pd.DataFrame]
 
 COVARIANCE_INDEX_NAMES = ('atom', 'param')
 U_PARAMS = ('U11', 'U22', 'U33', 'U12', 'U13', 'U23')
+COVARIANCE_PARAMS = ('x', 'y', 'z', 'Uiso') + U_PARAMS
 SU_RELATIVE_TOLERANCE = 0.3
 """Largest relative difference between su in the CIF and from covariance
 which is not reported. CIF su are rounded to 2-19 units in the last digit,
@@ -56,11 +58,19 @@ def matrix_triu2symm(vector: np.ndarray, n: Optional[int] = None) -> np.ndarray:
     return symmetric_matrix
 
 
-def covariance_frame(matrix: np.ndarray, labels: list[tuple[str, str]]) -> pd.DataFrame:
-    """Wrap a covariance matrix of parameters `(atom label, parameter)`
-    into the symmetric `pd.DataFrame` returned by every `CovarianceReader`."""
-    index = pd.MultiIndex.from_tuples(labels, names=COVARIANCE_INDEX_NAMES)
-    return pd.DataFrame(matrix, index=index, columns=index.copy())
+def select_covariance(matrix: np.ndarray, labels: list[tuple[str, str]],
+                      program: str) -> pd.DataFrame:
+    """Wrap a covariance `matrix` of parameters `labels`, given as
+    `(atom label, parameter)`, into the symmetric `pd.DataFrame` returned
+    by every `CovarianceReader`. Parameters not in `COVARIANCE_PARAMS`
+    (e.g. scale or occupancy) are dropped, which leaves the valid
+    covariance matrix of the remaining ones."""
+    kept = [i for i, (atom, param) in enumerate(labels)
+            if atom and param in COVARIANCE_PARAMS]
+    if dropped := len(labels) - len(kept):
+        logger.debug(f'Ignoring {program} covariance of {dropped} other parameters')
+    index = pd.MultiIndex.from_tuples([labels[i] for i in kept], names=COVARIANCE_INDEX_NAMES)
+    return pd.DataFrame(matrix[np.ix_(kept, kept)], index=index, columns=index.copy())
 
 
 def u_star_to_cif_scales(params: Iterable[str], base: BaseFrame) -> np.ndarray:
@@ -82,8 +92,7 @@ def u_star_to_cif_scales(params: Iterable[str], base: BaseFrame) -> np.ndarray:
 
 
 OLEX2_MAGIC_LINE = b'VCOV\n'
-OLEX2_PARAMS = {'x': 'x', 'y': 'y', 'z': 'z', 'uiso': 'Uiso', 'u11': 'U11',
-                'u22': 'U22', 'u33': 'U33', 'u12': 'U12', 'u13': 'U13', 'u23': 'U23'}
+OLEX2_PARAM_NAMES = {'uiso': 'Uiso', **{u.lower(): u for u in U_PARAMS}}
 
 
 def read_olex2_covariance(path: Path, base: BaseFrame) -> pd.DataFrame:
@@ -92,37 +101,71 @@ def read_olex2_covariance(path: Path, base: BaseFrame) -> pd.DataFrame:
     The file holds three parts: a line `VCOV`, a line of space-separated
     labels such as `C1.x` or `C1.u11`, and a `np.save`-d vector of the
     upper triangle of the covariance matrix, as in `matrix_triu2symm`.
-    Uij are stored in U* convention and converted here to Ucif. Parameters
-    not handled by picometer (e.g. occupancy) are dropped, which leaves
-    the valid covariance matrix of the remaining ones."""
+    Uij are stored in U* convention and converted here to Ucif."""
     with open(path, 'rb') as npy_file:
         if (first_line := npy_file.readline()) != OLEX2_MAGIC_LINE:
             raise CovarianceFormatError(f'First line is {first_line[:20]!r}, '
                                         f'not {OLEX2_MAGIC_LINE!r}')
-        raw_labels = [label.decode('UTF-8') for label in npy_file.readline().split()]
+        raw_labels = npy_file.readline().decode('UTF-8').split()
         try:
-            vector = np.load(npy_file)
+            matrix = matrix_triu2symm(np.load(npy_file), n=len(raw_labels))
         except (ValueError, OSError) as e:
-            raise CovarianceFormatError(f'Cannot read matrix: {e}') from e
-    try:
-        matrix = matrix_triu2symm(vector, n=len(raw_labels))
-    except ValueError as e:
-        raise CovarianceFormatError(f'{len(raw_labels)} labels: {e}') from e
-    kept, labels = [], []
-    for i, raw_label in enumerate(raw_labels):
-        atom, _, olex2_param = raw_label.rpartition('.')
-        if atom and (param := OLEX2_PARAMS.get(olex2_param.lower())):
-            kept.append(i)
-            labels.append((atom, param))
-        else:
-            logger.debug(f'Ignoring Olex2 covariance of parameter {raw_label!r}')
-    matrix = matrix[np.ix_(kept, kept)]
+            raise CovarianceFormatError(f'Cannot read matrix of {len(raw_labels)} '
+                                        f'parameters: {e}') from e
+    labels = []
+    for raw_label in raw_labels:
+        atom, _, param = raw_label.rpartition('.')
+        labels.append((atom, OLEX2_PARAM_NAMES.get(param, param)))
     scales = u_star_to_cif_scales([param for _, param in labels], base)
-    return covariance_frame(matrix * np.outer(scales, scales), labels)
+    return select_covariance(matrix * np.outer(scales, scales), labels, 'Olex2')
+
+
+SHELXL_CORRELATION_HEADER = 'Correlation matrix elements follow'
+SHELXL_PARAMETER_LINE = re.compile(r'^\s*\d+\s+-?\d+\.\d+\s+(?P<esd>\d+\.\d+)\s+-?\d+\.\d+'
+                                   r'\s+(?P<param>\S+)(?:\s+(?P<atom>\S+))?\s*$')
+SHELXL_FIELD_WIDTH = 8
+
+
+def read_shelxl_covariance(path: Path, base: BaseFrame) -> pd.DataFrame:
+    """Read a correlation matrix written by SHELXL into a .mat file.
+
+    SHELXL writes `name.mat` when given the `MORE -1` instruction.
+    The file lists all refined parameters as `N value esd shift/esd
+    parameter [atom]`, then a line `<count> Correlation matrix elements
+    follow as upper triangular matrix`, then the upper triangle of the
+    correlation matrix row by row, as in `matrix_triu2symm`, in fixed-width
+    fields of `SHELXL_FIELD_WIDTH` characters (neighbours may touch).
+    Covariance is restored as correlation times both esds. Uij are already
+    in Ucif convention. SHELXL labels Uiso of an isotropic atom as `U11`,
+    so a `U11` of an atom without `U22` is read as `Uiso`. `base` is unused."""
+    with open(path, 'r', encoding='latin-1') as mat_file:
+        lines = mat_file.read().splitlines()
+    try:
+        header = next(i for i, line in enumerate(lines) if SHELXL_CORRELATION_HEADER in line)
+    except StopIteration:
+        raise CovarianceFormatError(f'No line with "{SHELXL_CORRELATION_HEADER}"') from None
+    matches = [m for line in lines[:header] if (m := SHELXL_PARAMETER_LINE.match(line))]
+    esds = np.array([float(m['esd']) for m in matches])
+    try:
+        correlations = [float(line[i:i + SHELXL_FIELD_WIDTH]) for line in lines[header + 1:]
+                        for i in range(0, len(line.rstrip()), SHELXL_FIELD_WIDTH)]
+        matrix = matrix_triu2symm(np.array(correlations), n=len(matches))
+    except ValueError as e:
+        raise CovarianceFormatError(f'Cannot read matrix of {len(matches)} '
+                                    f'parameters: {e}') from e
+    anisotropic_atoms = {m['atom'] for m in matches if m['param'] == 'U22'}
+    labels = []
+    for m in matches:
+        atom, param = m['atom'] or '', m['param']
+        if param == 'U11' and atom not in anisotropic_atoms:
+            param = 'Uiso'
+        labels.append((atom, param))
+    return select_covariance(matrix * np.outer(esds, esds), labels, 'SHELXL')
 
 
 COVARIANCE_READERS: dict[str, CovarianceReader] = {
     'olex2': read_olex2_covariance,
+    'shelxl': read_shelxl_covariance,
 }
 """All known covariance readers, tried in order by `load_cov`."""
 
