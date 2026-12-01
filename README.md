@@ -72,19 +72,27 @@ Running the program with no arguments produces the help string.
 picometer
 ```
 ```text
-usage: picometer [-h] [--version] filename
+usage: picometer [-h] [--version] [-v] filename
 
 Precisely define and measure across multiple crystal structures
 
 positional arguments:
-  filename    Path to yaml file with routine settings and instructions
+  filename       Path to yaml file with routine settings and instructions
 
 options:
-  -h, --help  show this help message and exit
-  --version   show program's version number and exit
+  -h, --help     show this help message and exit
+  --version      show program's version number and exit
+  -v, --verbose  Print more to the terminal: -v progress, -vv picometer debug
+                 and other INFO, -vvv debug of all libraries
 
 Author: Daniel Tchoń, baharis @ GitHub
 ```
+
+Warnings and errors are always printed to the terminal.
+The `-v` flag can be stacked to print more:
+`picometer -v routine.yaml` reports progress of each instruction,
+while `-vv` and `-vvv` add debugging details.
+A log is also saved to `picometer.log`.
 
 Picometer inputs its settings and instructions from an input
 [`.yaml`](https://en.wikipedia.org/wiki/YAML) file.
