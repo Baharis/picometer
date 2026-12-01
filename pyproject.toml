@@ -73,11 +73,13 @@ master = { publish = true }        # Stable release branch (master)
 development = { publish = false }  # Used for version checking only
 
 [tool.semantic_release.commit_parser_options]
+parse_squash_commits = true             # read the "* :emoji: ..." lines of a squash-merge body
 major_tags = [                          # CAUSE MAJOR VERSION BUMP 0.1.0 -> 1.0.0
     ":boom:",                           # 💥 Introduce breaking changes.
 ]
 minor_tags = [                          # CAUSE MINOR VERSION BUMP 0.1.0 -> 0.2.0
     ":sparkles:",                       # ✨ Introduce new features.
+    "✨",                                # ✨ in squash-merge titles written by GitHub
 ]
 patch_tags = [                          # CAUSE PATCH VERSION BUMP 0.1.0 -> 0.1.1
     ":adhesive_bandage:",               # 🩹 Simple fix for a non-critical issue.
@@ -115,7 +117,7 @@ patch_tags = [                          # CAUSE PATCH VERSION BUMP 0.1.0 -> 0.1.
     ":wrench:",                         # 🔧 Add or update configuration files.
     ":zap:",                            # ⚡️ Improve performance.
 ]
-other_tags = [                          # UNSUPPORTED - DO NOT CAUSE VERSION BUMP
+allowed_tags = [                        # ALLOWED - DO NOT CAUSE VERSION BUMP
     ":art:",                            # 🎨 Improve structure / format of the code.
     ":beers:",                          # 🍻 Write code drunkenly.
     ":bookmark:",                       # 🔖 Release / Version tags.
