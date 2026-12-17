@@ -106,8 +106,11 @@ class Shape:
     origin: Vector3
 
     def __repr__(self):
+        """Nominal values only: evaluating su of correlated UFloats is slow."""
         name = self.__class__.__name__
-        return f'{name}(direction={self.direction}, origin={self.origin})'
+        direction = None if self.direction is None else unp.nominal_values(self.direction)
+        origin = None if self.origin is None else unp.nominal_values(self.origin)
+        return f'{name}(direction={direction}, origin={origin})'
 
     def at(self, origin: Vector3) -> 'Shape':
         """Return a copy of self with centroid at new origin"""

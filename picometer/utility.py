@@ -20,6 +20,29 @@ def contains_ufloat(values: Any) -> bool:
     return any(isinstance(v, uc.UFloat) for v in flat)
 
 
+def expand_derivatives(values: Any) -> None:
+    """Expand the linear parts of all UFloats in `values` node by node.
+
+    `uncertainties` stores a derived UFloat as a tree of linear combinations
+    and expands it lazily by walking every path from the root to the
+    independent variables. With correlated atoms, each leaf holds hundreds
+    of variables and the same sub-expressions are shared by many paths,
+    so this walk may take minutes. Expanding every node once, children
+    before parents, gives the same derivatives in linear time."""
+    stack = [v._linear_part for v in np.ravel(np.asarray(values, dtype=object))
+             if isinstance(v, uc.UFloat)]
+    visited = set()
+    while stack:
+        node = stack[-1]
+        if node.expanded() or id(node) in visited:
+            stack.pop()
+            if not node.expanded():
+                node.expand()
+            continue
+        visited.add(id(node))
+        stack.extend(expr for _, expr in node.linear_combo if not expr.expanded())
+
+
 def set_values(df: pd.DataFrame, index: Any, columns: Any, values: Any) -> None:
     """Do `df.loc[index, columns] = values` safely for mixed floats/UFloats.
 
@@ -35,6 +58,7 @@ def set_values(df: pd.DataFrame, index: Any, columns: Any, values: Any) -> None:
     into float64 columns as long as they are object-typed."""
     cols = [columns] if isinstance(columns, str) else list(columns)
     if contains_ufloat(values):
+        expand_derivatives(values)
         for col in cols:
             if col not in df.columns:
                 df[col] = pd.Series(np.nan, index=df.index, dtype=object)
