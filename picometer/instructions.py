@@ -450,8 +450,9 @@ class ReadInstructionHandler(BaseInstructionHandler):
         else:
             index = old.index.union(new.index)
             columns = old.columns.union(new.columns)
-            old = old.reindex(index=index, columns=columns)
-            old.update(new)
+            old = old.reindex(index=index, columns=columns).astype(object)
+            old.update(new.astype(object))  # pandas 3: '1.0+/-0.1' str in float column
+            old = old.infer_objects()
             self.processor.evaluation_table = old
 
         logger.info(f'Loaded evaluation table from {path}')
