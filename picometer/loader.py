@@ -124,6 +124,7 @@ SHELXL_CORRELATION_HEADER = 'Correlation matrix elements follow'
 SHELXL_PARAMETER_LINE = re.compile(r'^\s*\d+\s+-?\d+\.\d+\s+(?P<esd>\d+\.\d+)\s+-?\d+\.\d+'
                                    r'\s+(?P<param>\S+)(?:\s+(?P<atom>\S+))?\s*$')
 SHELXL_FIELD_WIDTH = 8
+SHELXL_PART_SUFFIX = re.compile(r'\^[A-Za-z]$')
 
 
 def read_shelxl_covariance(path: Path, base: BaseFrame) -> pd.DataFrame:
@@ -156,7 +157,7 @@ def read_shelxl_covariance(path: Path, base: BaseFrame) -> pd.DataFrame:
     anisotropic_atoms = {m['atom'] for m in matches if m['param'] == 'U22'}
     labels = []
     for m in matches:
-        atom, param = m['atom'] or '', m['param']
+        atom, param = re.sub(SHELXL_PART_SUFFIX, '', m['atom'] or ''), m['param']
         if param == 'U11' and atom not in anisotropic_atoms:
             param = 'Uiso'
         labels.append((atom, param))
