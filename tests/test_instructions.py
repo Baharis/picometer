@@ -488,6 +488,24 @@ class TestMeasuringInstructions(unittest.TestCase):
         with self.assertRaises(AssertionError):
             _ = process(Routine.from_string(self.routine_text))
 
+    def test_equation(self):
+        self.routine_text += '  - select: cp_A\n'
+        self.routine_text += '  - select: cp_B\n'
+        self.routine_text += '  - distance: offset\n'
+        self.routine_text += '  - select: cp_A_plane\n'
+        self.routine_text += '  - select: cp_B_plane\n'
+        self.routine_text += '  - distance: 2_planes\n'
+        self.routine_text += '  - equation: {label: ratio, formula: "offset / `2_planes`"}'
+        p = process(Routine.from_string(self.routine_text))
+        et = p.evaluation_table
+        correct = et['offset'].to_numpy() / et['2_planes'].to_numpy()
+        self.assertTrue(np.allclose(et['ratio'].to_numpy(), correct))
+
+    def test_equation_without_formula_raises(self):
+        self.routine_text += '  - equation: ratio'
+        with self.assertRaises(ValueError):
+            _ = process(Routine.from_string(self.routine_text))
+
     def test_write(self):
         routine_text = get_yaml('test_ferrocene.yaml')
         _ = process(Routine.from_string(routine_text))
@@ -572,6 +590,23 @@ class TestAutoWriteShapes(unittest.TestCase):
                 for axis, expected in zip('xyz', vector):
                     column = f'{label}_{vector_name}_{axis}'
                     self.assertEqual(p.evaluation_table.at[ms_key, column], expected)
+
+
+class TestEquationWithCovariance(unittest.TestCase):
+    def test_equation_keeps_correlation(self) -> None:
+        """`2 * d - d` must have the su of `d`, not `sqrt(5)` times larger,
+        so the equation must use the correlated UFloats from the table."""
+        with importlib.resources.path('tests', 'sucrose_shelxl.cif') as cif_path:
+            cov_path = cif_path.with_suffix('.mat')
+            routine = Routine.from_dict({'instructions': [
+                {'load': {'cif': str(cif_path), 'cov': str(cov_path)}},
+                {'select': 'O001'}, {'select': 'O002'}, {'distance': 'd'},
+                {'equation': {'label': 'e', 'formula': '2 * d - d'}}]})
+            p = process(routine)
+        (d, e), = p.evaluation_table[['d', 'e']].to_numpy()
+        self.assertGreater(d.std_dev, 0)
+        self.assertAlmostEqual(e.nominal_value, d.nominal_value)
+        self.assertAlmostEqual(e.std_dev, d.std_dev)
 
 
 if __name__ == '__main__':

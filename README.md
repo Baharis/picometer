@@ -136,6 +136,10 @@ The following instructions are currently supported by picometer:
     groups of atoms, measure closes distance to the group of atoms.
   - measure `angle` between 2–3 selected objects: planes, lines, or (ordered) atoms.
   - measure `dihedral` andle between 4 individually-selected ordered centroids/atoms.
+  - calculate `equation` from values already-present in the evaluation table, e.g.
+    `{label: r, formula: "sqrt(x**2 + y**2)"}`; escape invalid column names with backticks;
+    you can use numbers, `+ - * / **`, `abs, acos, asin, atan, atan2, cos, degrees, exp,`
+    `hypot, pi, log, log10, radians, sin, sqrt, tan`. Correlations are propagated.
 
 
 ## Contributing
