@@ -1,6 +1,60 @@
 # CHANGELOG
 
 
+## v0.8.0 (2026-12-18)
+
+### :bug:
+
+- :bug: Fix read of su strings into float columns on pandas 3
+  ([#13](https://github.com/Baharis/picometer/pull/13),
+  [`8c24cc6`](https://github.com/Baharis/picometer/commit/8c24cc6163687aa792ef0f98d98aae532c1e1a94))
+
+pandas 3 refuses to update a float64 column with '1.0+/-0.1' strings, so `read` failed when merging
+  a table with su into an existing one. Cast both frames to object before update, then restore
+  dtypes with infer_objects.
+
+- :bug: Speed up su evaluation with correlated covariance
+  ([#13](https://github.com/Baharis/picometer/pull/13),
+  [`8c24cc6`](https://github.com/Baharis/picometer/commit/8c24cc6163687aa792ef0f98d98aae532c1e1a94))
+
+uncertainties expands LinearCombination trees lazily and walks every path without memoisation, which
+  made su of derived values from correlated .mat/.npy covariance (~1000 variables) take minutes per
+  value. Add expand_derivatives, an iterative post-order expansion with a visited set, and call it
+  in set_values. Shape.__repr__ now prints nominal values only, so debug logging no longer triggers
+  the expensive std_dev evaluation.
+
+- :bug: Strip SHELXL PART suffix from .mat atom labels
+  ([#13](https://github.com/Baharis/picometer/pull/13),
+  [`8c24cc6`](https://github.com/Baharis/picometer/commit/8c24cc6163687aa792ef0f98d98aae532c1e1a94))
+
+SHELXL appends ^a, ^b, ... to the labels of atoms in disorder PARTs in the .mat correlation matrix
+  header (e.g. Au4^a), while the CIF uses plain labels. read_shelxl_covariance now strips this
+  suffix, so covariance of disordered structures loads instead of raising "parameters in covariance
+  matrix not found in CIF".
+
+### :sparkles:
+
+- :sparkles: Add equation instruction to combine evaluated values
+  ([#13](https://github.com/Baharis/picometer/pull/13),
+  [`8c24cc6`](https://github.com/Baharis/picometer/commit/8c24cc6163687aa792ef0f98d98aae532c1e1a94))
+
+The new `equation: {label, formula}` instruction evaluates an arithmetic formula for every row of
+  the evaluation table and stores the result as a new column, e.g. a lateral offset sqrt(distO**2 -
+  distV**2). Formulas are parsed with `ast` and evaluated by a whitelist walker (numbers, + - * /
+  **, pi, and umath functions), never with `eval`. Values with su keep their correlations, so su are
+  propagated correctly.
+
+- :sparkles: Add equation instruction to combine evaluated values (tests)
+  ([#13](https://github.com/Baharis/picometer/pull/13),
+  [`8c24cc6`](https://github.com/Baharis/picometer/commit/8c24cc6163687aa792ef0f98d98aae532c1e1a94))
+
+### ✨
+
+- ✨ Add `equation` instruction; fix disordered SHELXL covariance, slow su and pandas 3 `read`
+  ([#13](https://github.com/Baharis/picometer/pull/13),
+  [`8c24cc6`](https://github.com/Baharis/picometer/commit/8c24cc6163687aa792ef0f98d98aae532c1e1a94))
+
+
 ## v0.7.0 (2026-12-01)
 
 ### :arrow_up:
