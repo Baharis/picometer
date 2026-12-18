@@ -20,6 +20,7 @@ import pandas as pd
 import yaml
 
 from picometer.atom import group_registry, AtomSet, Locator
+from picometer.formula import Formula
 from picometer.models import ModelState, ModelStates
 from picometer.shapes import ExplicitShape
 from picometer.utility import set_values
@@ -431,6 +432,31 @@ class DihedralInstructionHandler(SerialInstructionHandler):
         logger.debug(f'Evaluated dihedral {label}: {dihedral} for model state {ms_key}')
 
 
+class EquationInstructionHandler(BaseInstructionHandler):
+    """
+    Evaluate `formula` for every row of the evaluation table and store
+    the result in a new column `label`, e.g. a lateral offset:
+    `equation: {label: distL, formula: "sqrt(distO**2 - distV**2)"}`.
+    See `picometer.formula` for the allowed syntax. The current
+    selection is neither used nor cleared.
+    """
+    name = 'equation'
+    kwargs = dict(label=str, formula=str)
+
+    def handle(self, instruction: Instruction) -> None:
+        label: str = instruction.kwargs['label']
+        if instruction.kwargs['formula'] is None:
+            raise ValueError(f'Equation {label!r} needs a formula: '
+                             f'use {{label: {label}, formula: ...}}')
+        formula = Formula(instruction.kwargs['formula'])
+        et = self.processor.evaluation_table
+        results = {row_key: formula.evaluate(row.to_dict())
+                   for row_key, row in et.iterrows()}
+        for row_key, value in results.items():
+            set_values(et, row_key, label, value)
+            logger.debug(f'Evaluated equation {label}: {value} for {row_key}')
+
+
 class ReadInstructionHandler(BaseInstructionHandler):
     name = 'read'
     kwargs = dict(path=Path)
@@ -450,8 +476,9 @@ class ReadInstructionHandler(BaseInstructionHandler):
         else:
             index = old.index.union(new.index)
             columns = old.columns.union(new.columns)
-            old = old.reindex(index=index, columns=columns)
-            old.update(new)
+            old = old.reindex(index=index, columns=columns).astype(object)
+            old.update(new.astype(object))  # pandas 3: '1.0+/-0.1' str in float column
+            old = old.infer_objects()
             self.processor.evaluation_table = old
 
         logger.info(f'Loaded evaluation table from {path}')
